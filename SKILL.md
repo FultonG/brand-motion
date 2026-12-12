@@ -16,13 +16,16 @@ Chrome or `playwright install chromium`, and ffmpeg.
 
 ## Files
 
-- `BRANDING.md` — brand tokens (YAML block, machine-read) plus voice/color/motion rules (prose). Read it fully before writing a storyboard.
+- `BRANDING.md` — the example brand ("Oriel") and the skeleton for new ones: tokens (YAML block, machine-read) plus voice/color/motion rules (prose). Read the active brand's `BRANDING.md` fully before writing a storyboard.
 - `references/scenes.md` — all 15 scene types with options, and how to write a custom scene. Read before writing `video.html`.
 - `templates/` — starter storyboards: `agent-demo`, `product-launch`, `results-report`, `how-it-works`, `showcase` (every scene, for checking a brand).
 - `runtime/` — engine (`motion.js`), scene library (`scenes.js`), base CSS. Copied into each project; don't edit per video.
-- `brand-assets/` — fonts (SIL OFL, licenses included) and logo for the brand.
+- `brand-assets/` — fonts (SIL OFL, licenses included) and logo for the example brand.
+- `brands/` — only in a packaged skill: the user's brands, baked in for Claude desktop.
 - `scripts/setup.py` — creates a project from a template and compiles BRANDING tokens to CSS.
 - `scripts/render.py` — stills or full MP4.
+- `scripts/brand.py` — the brand library: list, create, check, preview and package brands.
+- `scripts/brandlib.py` — shared brand logic used by `setup.py` and `brand.py`. Don't call it directly.
 - `scripts/palette.py` — pulls colors from reference images or video to seed a new brand.
 
 `SKILL_DIR` below means this skill's folder.
@@ -30,9 +33,13 @@ Chrome or `playwright install chromium`, and ffmpeg.
 ## Workflow
 
 ### 1. Pick the brand
-Use, in order: a `BRANDING.md` the user attached or that sits in their project; otherwise the one in
-this skill. The shipped one is the fictional "Oriel" example. If the user has a brand of their own,
-build theirs first (see "Creating a brand") rather than shipping videos in the example brand.
+Brands live in the user's library (`~/.brand-motion/brands/`, or `$BRAND_MOTION_HOME/brands`), outside this skill, so updating the skill never touches them. A packaged skill carries its brands in `brands/`. Use, in order:
+1. The brand the user names: `--brand <name>`.
+2. A `BRANDING.md` the user attached or that sits in their project: `--brand path/to/BRANDING.md`.
+3. The default brand (`python3 SKILL_DIR/scripts/brand.py list` marks it with `*`).
+
+If there is no default and several brands exist, ask which one. If no brands exist, `setup.py` uses the fictional "Oriel" example. If the user has a brand of their own, set it up first (see "Creating a brand") rather than shipping videos in Oriel.
+Say which brand you are using when you start a video. `setup.py` also prints it and where it came from.
 
 ### 2. Write the storyboard before any code
 From the user's material, write a scene list (`# · type · headline · data · ~seconds`) and show it
@@ -52,7 +59,7 @@ on screen and tell the user. Keep 3–5 s per scene.
 ### 3. Set up the project
 ```bash
 python3 SKILL_DIR/scripts/setup.py --list-templates
-python3 SKILL_DIR/scripts/setup.py --out my_video --template agent-demo [--brand path/to/BRANDING.md]
+python3 SKILL_DIR/scripts/setup.py --out my_video --template agent-demo [--brand <name or path/to/BRANDING.md>]
 ```
 Edit `my_video/video.html`: replace the template's scenes with the real storyboard
 (`references/scenes.md` for options). Prefer built-in scene types; write a custom scene only when none
@@ -77,21 +84,38 @@ Send the MP4, and offer the stills as a storyboard or thumbnails. `video.html` a
 a scrubbable preview (space = play/pause); add `?t=4.2` to freeze a frame.
 
 ## Changing the brand of an existing video
-Edit BRANDING.md, re-run `setup.py` with the same `--out` (it refreshes the runtime and brand CSS and
-leaves `video.html` alone), then render again.
+A project remembers its brand (`brand/source.yaml`), so a project made for Acme stays Acme even if the default changes. To switch, re-run `setup.py` with the same `--out` and a new `--brand` (it refreshes the runtime and brand CSS and leaves `video.html` alone), then render again.
 
 ## Creating a brand
-From a reference (website, deck, screenshots, logo, video):
-1. `python3 SKILL_DIR/scripts/palette.py ref.png` (or a video) for dominant and accent colors; also look at it yourself.
-2. Copy `BRANDING.md` into the user's project (or replace the skill's copy if this becomes their default) and fill in the tokens:
-   `bg`, `fg`, `muted`, `line`, `panel`, `accent` and `neutral` for the dark and light themes (use a darker accent on light backgrounds for contrast).
-   For fonts, bundle font files in `brand-assets/fonts/` under `type.fonts`, and include the font's license. Only use fonts whose license allows redistribution if the brand will be shared.
-   Put the logo, ideally an SVG, in `brand-assets/` and set `logo`.
-3. Rewrite the prose sections (voice, color use, motion, don'ts) to match the brand.
-4. Render the `showcase` template with the new brand and show the stills for approval before making real videos.
 Don't copy another company's identity (logo, distinctive palette, typeface, layouts or copy) unless the user owns it or has the rights to it.
 
+### First-time setup from references (website, guidelines PDF, logo, screenshots, video)
+1. Gather the references. Run `python3 SKILL_DIR/scripts/palette.py ref.png` on images or video, and read any guidelines or site yourself.
+2. `python3 SKILL_DIR/scripts/brand.py new <name>` (lowercase letters, digits, hyphens). It prints the brand folder. If this is the user's own brand and other brands exist, ask whether it should become the default (`brand.py use <name>`); the first brand becomes the default automatically.
+3. Fill in the tokens and prose in the printed `BRANDING.md`: `bg`, `fg`, `muted`, `line`, `panel`, `accent` and `neutral` for the dark and light themes (use a darker accent on light backgrounds for contrast), then rewrite the voice, color, motion and don'ts sections. Put font files (with their licenses) and the logo, ideally an SVG, in the brand folder and reference them from `type.fonts` and `logo`. Only bundle fonts whose license allows redistribution.
+4. Add a short `## Sources` section to `BRANDING.md` listing which values came from the references and which you guessed, so later updates know what is authoritative.
+5. `python3 SKILL_DIR/scripts/brand.py show <name>` runs `check` and renders a brand card PNG. Show the user the card with a short found/guessed summary in your message. Iterate until they approve.
+6. Render the `showcase` template with the brand (`setup.py --out brand_check --template showcase --brand <name>`) as the final check.
+
+`check` must pass. It fails on bad tokens, missing font or logo files, and `fg` on `bg` below 4.5:1, and it warns about fonts without a license, low-contrast `muted` or `accent`, a missing logo, and a brand that is still the unfilled skeleton.
+
+### Small updates ("make the accent teal", "new logo")
+1. Edit the brand's `BRANDING.md` or assets directly (`brand.py path <name>` prints the file).
+2. `python3 SKILL_DIR/scripts/brand.py check <name>`.
+3. `brand.py show <name>` and show the card. No approval step before applying.
+4. Tell the user existing video projects pick up the change on their next `setup.py` run.
+
+### Listing brands
+`python3 SKILL_DIR/scripts/brand.py list` shows each brand, the default, and whether the library is the user's or bundled in this skill.
+
+### Claude desktop / claude.ai
+Each chat runs in a fresh sandbox where `~` does not persist, so brands travel inside the skill.
+- Setup: do first-time setup in either place, then `python3 SKILL_DIR/scripts/brand.py package [<name>...] [--out brand-motion-skill.zip]`. The user uploads the zip once (Settings, Capabilities, Skills), replacing the plain skill. It includes all brands and the default unless you name some. It refuses brands that fail `check`.
+- Updates in a desktop chat: edit the bundled brand, show the card, run `brand.py package`, and hand back the zip. Say plainly that the change lasts only for this chat until the user re-uploads the zip.
+- In Claude Code, `package` is optional. Use it only to move brands to desktop. The zip is a private file for the user's own account; never commit or publish it.
+
 ## Gotchas
+- In a desktop sandbox the skill folder may be read-only. Copy the bundled brand into the user library first with `python3 SKILL_DIR/scripts/brand.py new <name> --from SKILL_DIR/brands/<name>`, edit that copy, then `package`.
 - Fonts must exist where rendering happens. Web-font URLs may not load, so bundle the files. `setup.py` warns when a family is missing.
 - `update(t)` must be deterministic (no `Date.now`, unseeded random numbers or CSS transitions).
 - Scene durations auto-fit the animation plus hold time. Set `dur` only to sync with music or voiceover.

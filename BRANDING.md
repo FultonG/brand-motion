@@ -4,8 +4,9 @@ This file is the single source of truth for how every video looks and moves. The
 read by `scripts/setup.py` and compiled to CSS variables, so every render stays consistent. The prose
 sections guide the creative decisions tokens can't capture: wording, emphasis, what to avoid.
 
-To rebrand, edit the tokens and the prose, put fonts and a logo in `brand-assets/`, and keep the
-structure. A project can carry its own `BRANDING.md`, which takes priority over this one.
+This file is the example brand and the skeleton for new ones. To make your own brand, run
+`python3 scripts/brand.py new <name>`: it creates a copy in your brand library (outside the skill) for
+you to edit. A project can also point at its own `BRANDING.md` with `--brand`.
 
 > The values below describe **Oriel**, a fictional example brand: deep indigo and soft lavender
 > with a coral accent, bold geometric type, rounded shapes. Replace them with your own.

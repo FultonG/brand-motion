@@ -52,16 +52,25 @@ write your own scenes.
 
 ## Make it your brand
 
-1. Edit the `tokens` block in [`BRANDING.md`](BRANDING.md): colors for the dark and light themes, fonts,
-   sizes, corner radius and motion timing.
-2. Put your font files and logo in `brand-assets/` and reference them from the tokens.
-3. Rewrite the prose sections (voice, color use, motion, don'ts). Claude reads them when it writes a
-   storyboard for you.
-4. Render the `showcase` template to see every scene in your brand.
+Brands are saved outside the skill, in `~/.brand-motion/brands/`, so updating this repo never touches them.
 
-Need a starting palette? `python3 scripts/palette.py screenshot.png` lists dominant and accent colors.
+```bash
+python3 scripts/brand.py new acme              # creates ~/.brand-motion/brands/acme/ and prints its path
+# edit that BRANDING.md: colors, fonts, type, voice. Put font files and a logo in the same folder.
+python3 scripts/brand.py show acme             # checks the brand, renders a brand card PNG
+python3 scripts/brand.py use acme              # make it the default
+python3 scripts/setup.py --out my_video --template product-launch --brand acme
+```
 
-To keep brands separate, give each project its own `BRANDING.md` and pass it with `--brand`.
+- `brand.py new acme --from path/to/BRANDING.md` imports an existing brand and its assets instead.
+- `brand.py list` shows your brands, `brand.py check acme` validates one (contrast, fonts, logo).
+- Without `--brand`, a project reuses the brand it was made with, then the default. With no brands at
+  all you get the example brand, Oriel.
+- To share brands with a team, point `BRAND_MOTION_HOME` at a shared folder or git repo. Brands go in
+  its `brands/` folder. Each person keeps their own default.
+- Need a starting palette? `python3 scripts/palette.py screenshot.png` lists dominant and accent colors.
+
+The repo's own [`BRANDING.md`](BRANDING.md) is the Oriel example and the skeleton `new` copies.
 
 ## Use with Claude
 
@@ -71,17 +80,30 @@ for Claude Code), or zip it and upload it as a skill. Then ask something like:
 > Make a 30-second launch video for our new scheduling feature using brand-motion. Here are the key numbers: …
 
 Claude picks a template, writes the storyboard in your brand's voice, checks stills and renders the MP4.
+Give it a website, guidelines PDF or logo and ask it to set up your brand first.
+
+**Claude desktop / claude.ai.** Each chat starts in a fresh sandbox, so brands have to ride inside the
+skill. Set up the brand (in Claude Code or in a chat), then build a personal copy of the skill:
+
+```bash
+python3 scripts/brand.py package --out brand-motion-skill.zip
+```
+
+Upload the zip in Settings, Capabilities, Skills. It is a private file for your own account, so don't
+publish it. A chat can change a brand and hand back a fresh zip, but the change lasts only for that
+chat until you upload it.
 
 ## Project layout
 
 ```
-BRANDING.md          brand tokens + guidelines (example brand: "Oriel", fictional)
+BRANDING.md          example brand "Oriel" (fictional) and the skeleton for new brands
 SKILL.md             instructions Claude follows
 references/          scene reference
 runtime/             engine, scene library, base CSS (copied into each project)
 templates/           starter storyboards
-scripts/             setup.py, render.py, palette.py
-brand-assets/        fonts (with their licenses) and logo
+scripts/             setup.py, render.py, brand.py, palette.py
+brand-assets/        fonts (with their licenses) and logo for the example brand
+tests/               unit tests (python3 -m unittest discover -s tests)
 ```
 
 ## Author
