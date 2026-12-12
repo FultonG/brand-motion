@@ -6,10 +6,11 @@
     python3 brand.py use <name>                   make a brand the default
     python3 brand.py path [name]                  print a brand's BRANDING.md path (default if no name)
     python3 brand.py check [name|path]            validate tokens, contrast, assets, fonts
+    python3 brand.py show [name|path] [--out PNG] render a brand card (both themes) to a PNG
 
 Exit codes: 0 ok, 1 check errors, 2 usage or brand problem. Never prompts.
 """
-import argparse, sys
+import argparse, subprocess, sys, tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -95,6 +96,34 @@ def cmd_check(a):
     return 1 if errors else 0
 
 
+def cmd_show(a):
+    from PIL import Image
+    r = brandlib.resolve(a.name)
+    if cmd_check(argparse.Namespace(name=a.name)) == 1:
+        return 1
+    out = Path(a.out) if a.out else Path.cwd() / (f"brand-card-{r.name}.png" if r.name else "brand-card.png")
+    scripts = Path(__file__).resolve().parent
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for cmd in ([scripts / "setup.py", "--brand", str(r.md), "--template", "brand-card", "--out", str(tmp)],
+                    [scripts / "render.py", str(tmp / "video.html"), "--stills", "--still-dir", str(tmp / "stills")]):
+            p = subprocess.run([sys.executable, *map(str, cmd)], capture_output=True, text=True)
+            if p.returncode:
+                raise BrandError(f"{cmd[0].name} failed:\n{(p.stderr or p.stdout).strip()}")
+        shots = sorted((tmp / "stills").glob("*.jpg"))
+        if len(shots) != 2:
+            raise BrandError(f"expected 2 card images, got {len(shots)}")
+        ims = [Image.open(s).convert("RGB") for s in shots]
+        card = Image.new("RGB", (ims[0].width, sum(i.height for i in ims)))
+        y = 0
+        for im in ims:
+            card.paste(im, (0, y)); y += im.height
+        out.parent.mkdir(parents=True, exist_ok=True)
+        card.save(out)
+    print(out.resolve())
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Manage the brand-motion brand library.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -107,6 +136,9 @@ def main(argv=None):
     p.add_argument("name", nargs="?")
     p = sub.add_parser("check", help="validate a brand"); p.set_defaults(fn=cmd_check)
     p.add_argument("name", nargs="?", help="brand name or path to BRANDING.md/folder")
+    p = sub.add_parser("show", help="render a brand card PNG"); p.set_defaults(fn=cmd_show)
+    p.add_argument("name", nargs="?", help="brand name or path to BRANDING.md/folder")
+    p.add_argument("--out", help="output PNG (default ./brand-card-<name>.png)")
     a = ap.parse_args(argv)
     try:
         return a.fn(a)

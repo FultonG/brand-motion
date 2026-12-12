@@ -1,1 +1,65 @@
-<!-- template: placeholder for the brand card (replaced by the real card) -->
+<!DOCTYPE html>
+<!-- template: Brand card, one dark and one light scene showing colours, type and a sample headline. Used by brand.py show. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Brand card</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Two custom scenes, no animation: everything is drawn in its final state. */
+const TOKENS = ['bg', 'fg', 'muted', 'line', 'panel', 'accent', 'neutral'];
+const TYPES = [
+  { cls: 'display', v: '--font-display', sample: 'Display: Big ideas, short sentences', size: '52px' },
+  { cls: 'body', v: '--font-display', sample: 'Body: Supporting text reads clearly.', size: 'var(--s-body)' },
+  { cls: 'label', v: '--font-label', sample: 'Label: Small caps for captions', size: 'var(--s-label)' },
+  { cls: 'mono', v: '--font-mono', sample: 'Mono: 0123456789 {code}', size: 'var(--s-body)' },
+];
+
+function cardScene(theme) {
+  return {
+    id: 'card-' + theme, theme, dur: 1,
+    build(root, ctx) {
+      const cs = getComputedStyle(root);
+      const fam = v => cs.getPropertyValue(v).split(',')[0].replace(/["']/g, '').trim();
+      const MG = 96, GAP = 20, SW = (ctx.W - 2 * MG - 6 * GAP) / 7;
+      const kids = [];
+      kids.push(M.h('div', { class: 'label abs', style: { left: MG + 'px', top: '56px' }, text: theme + ' theme' }));
+      kids.push(M.h('div', { class: 'abs', style: { left: MG + 'px', top: '104px', display: 'flex', alignItems: 'center', gap: '28px' } }, [
+        Scenes.wordmark(56),
+        M.h('div', { class: 'label', text: (M.B.name || '') }),
+      ]));
+      TOKENS.forEach((tok, i) => {
+        const x = MG + i * (SW + GAP);
+        const hex = cs.getPropertyValue('--' + tok).trim();
+        kids.push(M.h('div', { class: 'abs', style: { left: x + 'px', top: '230px', width: SW + 'px', height: '120px',
+          background: 'var(--' + tok + ')', border: '2px solid var(--line)', borderRadius: 'var(--radius)' } }));
+        kids.push(M.h('div', { class: 'label abs', style: { left: x + 'px', top: '366px' }, text: tok }));
+        kids.push(M.h('div', { class: 'mono abs', style: { left: x + 'px', top: '396px', fontSize: '24px' }, text: hex }));
+      });
+      TYPES.forEach((t, i) => {
+        const y = 520 + i * 130;
+        kids.push(M.h('div', { class: 'label abs', style: { left: MG + 'px', top: y + 'px' }, text: t.cls + ' / ' + fam(t.v) }));
+        kids.push(M.h('div', { class: t.cls + ' abs', style: { left: MG + 'px', top: y + 36 + 'px', fontSize: t.size, color: 'var(--fg)', whiteSpace: 'nowrap', textTransform: 'none' }, text: t.sample }));
+      });
+      kids.push(M.h('div', { class: 'display h2 abs', style: { left: '1060px', top: '540px', width: '764px' }, text: 'Set up once. On brand every time.' }));
+      kids.push(M.h('div', { class: 'display h1 abs accent num', style: { left: '1060px', top: '760px' }, text: '73%' }));
+      kids.push(M.h('div', { class: 'label abs', style: { left: '1060px', top: '930px' }, text: 'Sample stat in accent' }));
+      root.append(...kids);
+      return {};
+    },
+    update() {},
+  };
+}
+
+Video.add(cardScene('dark')).add(cardScene('light'));
+Video.start();
+</script>
+</body>
+</html>
