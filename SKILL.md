@@ -115,7 +115,14 @@ Each chat runs in a fresh sandbox where `~` does not persist, so brands travel i
 - In Claude Code, `package` is optional. Use it only to move brands to desktop. The zip is a private file for the user's own account; never commit or publish it.
 
 ## Gotchas
-- In a desktop sandbox the skill folder may be read-only. Copy the bundled brand into the user library first with `python3 SKILL_DIR/scripts/brand.py new <name> --from SKILL_DIR/brands/<name>`, edit that copy, then `package`.
+- In a desktop sandbox the skill folder may be read-only, and `package` uses the user library as soon as it has any brand, ignoring the bundled ones. So before editing, copy every bundled brand into the user library, not just the one you are changing, and restore the default (note it from `brand.py list`, the `*` line, first):
+  ```bash
+  python3 SKILL_DIR/scripts/brand.py list
+  for d in SKILL_DIR/brands/*/; do python3 SKILL_DIR/scripts/brand.py new "$(basename "$d")" --from "$d"; done
+  python3 SKILL_DIR/scripts/brand.py use <previous default>
+  python3 SKILL_DIR/scripts/brand.py list    # confirm every brand and the default are there
+  ```
+  Then edit the copy and run `package`.
 - Fonts must exist where rendering happens. Web-font URLs may not load, so bundle the files. `setup.py` warns when a family is missing.
 - `update(t)` must be deterministic (no `Date.now`, unseeded random numbers or CSS transitions).
 - Scene durations auto-fit the animation plus hold time. Set `dur` only to sync with music or voiceover.
