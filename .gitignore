@@ -8,3 +8,5 @@ __pycache__/
 .DS_Store
 # generated projects (keep your own outside the repo or remove this line)
 my_video/
+brands/
+brand-motion-skill.zip

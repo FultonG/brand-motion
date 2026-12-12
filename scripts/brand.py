@@ -7,10 +7,11 @@
     python3 brand.py path [name]                  print a brand's BRANDING.md path (default if no name)
     python3 brand.py check [name|path]            validate tokens, contrast, assets, fonts
     python3 brand.py show [name|path] [--out PNG] render a brand card (both themes) to a PNG
+    python3 brand.py package [names...] [--out ZIP] zip the skill with brands baked in (Claude desktop)
 
 Exit codes: 0 ok, 1 check errors, 2 usage or brand problem. Never prompts.
 """
-import argparse, subprocess, sys, tempfile
+import argparse, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -124,6 +125,59 @@ def cmd_show(a):
     return 0
 
 
+_SKIP_DIRS = {".git", "docs", "tests", "__pycache__", "stills", "my_video", ".superpowers"}
+
+
+def _skip(rel: Path) -> bool:
+    if rel.parts[0] == "brands":  # the skill's own brands/ is replaced by the selection
+        return True
+    if any(p in _SKIP_DIRS or p.endswith("_scenes") for p in rel.parts[:-1] + (rel.parts[-1],)):
+        return True
+    return rel.suffix in (".mp4", ".zip") or rel.name == ".DS_Store"
+
+
+def cmd_package(a):
+    brands_dir, config, _ = brandlib.active_library()
+    available = brandlib.list_brands(brands_dir)
+    if not available:
+        raise BrandError("no brands to package. Create one with: brand.py new <name>")
+    names = list(dict.fromkeys(a.names)) or available
+    for n in names:
+        if n not in available:
+            raise BrandError(f"unknown brand '{n}'. " + brandlib._available(brands_dir))
+    failed = False
+    for n in names:
+        errors, _ = brandlib.check(brands_dir / n / "BRANDING.md")
+        for e in errors:
+            print(f"error: {n}: {e}")
+        failed = failed or bool(errors)
+    if failed:
+        return 1
+    default = current_default(brands_dir, config)
+    if default not in names:
+        default = names[0]
+    out = Path(a.out) if a.out else Path.cwd() / "brand-motion-skill.zip"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp) / "brands"
+        for n in names:
+            brandlib.copy_brand(brands_dir / n / "BRANDING.md", stage / n, None)
+        brandlib.write_default(stage / "config.yaml", default)
+        tmp_zip = Path(tmp) / "out.zip"
+        with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in sorted(SKILL.rglob("*")):
+                rel = f.relative_to(SKILL)
+                if f.is_file() and not _skip(rel):
+                    z.write(f, Path("brand-motion", rel).as_posix())
+            for f in sorted(stage.rglob("*")):
+                if f.is_file():
+                    z.write(f, Path("brand-motion", "brands", f.relative_to(stage)).as_posix())
+        out.write_bytes(tmp_zip.read_bytes())
+    print(out.resolve())
+    print("Upload it in Claude desktop: Settings \u2192 Capabilities \u2192 Skills (replace the existing brand-motion skill).")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Manage the brand-motion brand library.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -139,6 +193,9 @@ def main(argv=None):
     p = sub.add_parser("show", help="render a brand card PNG"); p.set_defaults(fn=cmd_show)
     p.add_argument("name", nargs="?", help="brand name or path to BRANDING.md/folder")
     p.add_argument("--out", help="output PNG (default ./brand-card-<name>.png)")
+    p = sub.add_parser("package", help="zip the skill with brands baked in"); p.set_defaults(fn=cmd_package)
+    p.add_argument("names", nargs="*", help="brands to include (default: all)")
+    p.add_argument("--out", help="output zip (default ./brand-motion-skill.zip)")
     a = ap.parse_args(argv)
     try:
         return a.fn(a)

@@ -6,7 +6,7 @@ A brand is a folder containing BRANDING.md. Brands live in the user library
 """
 from __future__ import annotations
 
-import os, re, shutil, subprocess
+import json, os, re, shutil, subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -185,7 +185,8 @@ def copy_brand(src_md: Path, dest_dir: Path, rename: str | None = None) -> Path:
                 sub[f["file"]] = f"fonts/{src.name}"
                 todo.append((src, dest_dir / "fonts" / src.name))
                 for pat in _LICENSE_GLOBS:
-                    todo += [(l, dest_dir / "fonts" / l.name) for l in src.parent.glob(pat) if l.is_file()]
+                    todo += [(l, dest_dir / "fonts" / l.name) for l in src.parent.glob(pat)
+                             if l.is_file() and (l, dest_dir / "fonts" / l.name) not in todo]
     logo = tk.get("logo")
     if isinstance(logo, str) and (src_md.parent / logo).is_file():
         sub[logo] = (src_md.parent / logo).name
@@ -193,9 +194,16 @@ def copy_brand(src_md: Path, dest_dir: Path, rename: str | None = None) -> Path:
     for old, new in sub.items():
         block = re.sub(r"(?<![\w./-])" + re.escape(old) + r"(?![\w./-])", new, block)
     if rename:
+        value = rename
+        try:
+            plain = isinstance(yaml.safe_load(f"k: {rename}")["k"], str)
+        except (yaml.YAMLError, TypeError, KeyError):
+            plain = False
+        if not plain:
+            value = json.dumps(rename)  # a JSON string is valid YAML double-quoted
         for key in ("name", "wordmark"):
             block = re.sub(rf"^({key}:[ \t]*)(?:\"[^\"]*\"|'[^']*'|[^#\n]*?)([ \t]*(?:#.*)?)$",
-                           lambda mm: mm.group(1) + rename + mm.group(2), block, count=1, flags=re.M)
+                           lambda mm: mm.group(1) + value + mm.group(2), block, count=1, flags=re.M)
     dest_dir.mkdir(parents=True, exist_ok=True)
     for src, dst in todo:
         dst.parent.mkdir(parents=True, exist_ok=True)
