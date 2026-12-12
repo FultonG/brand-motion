@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- README intro video. Rebuild from the repo root:
+     python3 scripts/setup.py --out media/intro && python3 scripts/render.py media/intro/video.html --out media/intro/intro.mp4
+     then make the GIF: ffmpeg -i media/intro/intro.mp4 -vf "fps=15,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" media/intro/intro.gif -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>brand-motion intro</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Storyboard: one Video.add() per scene, in order. Scene options: references/scenes.md.
+   Replace every placeholder (text, numbers, names) with real material before publishing. */
+const S = Scenes;
+
+Video
+  .add(S.title({ id: 'hook', kicker: 'brand-motion', lines: ['Motion graphics,', 'written as a storyboard.'], accent: [1] }))
+  .add(S.prompt({
+    id: 'ask', title: 'Just ask Claude.', label: 'Prompt',
+    text: 'Make a 30-second launch video for our new feature, in our brand.',
+    tags: [{ text: '30-second', tag: 'Length' }, { text: 'launch video', tag: 'Template' }, { text: 'our brand', tag: 'BRANDING.md' }],
+    cps: 38, send: true,
+  }))
+  .add(S.flow({
+    id: 'system', title: 'One brand file styles everything.',
+    source: { label: 'Storyboard' }, hub: { label: 'BRANDING.md', sub: 'colors, type, motion', glyph: 'B' },
+    branches: [
+      { label: 'Stills', sub: 'check every scene' },
+      { label: 'MP4', sub: '1080p, rendered frame by frame', highlight: true },
+      { label: 'Live preview', sub: 'scrub it in a browser' },
+    ],
+  }))
+  .add(S.stat({ id: 'scenes', value: 15, label: 'scene types: headlines, charts, diagrams, prompts and screens.' }))
+  .add(S.steps({
+    id: 'how', title: 'From idea to MP4 in four steps.',
+    steps: [
+      { title: 'Set up', text: 'Start from one of five templates.' },
+      { title: 'Write', text: 'List scenes with plain data.' },
+      { title: 'Check', text: 'Look at a still from each scene.' },
+      { title: 'Render', text: 'Chrome draws, ffmpeg encodes.' },
+    ],
+  }))
+  .add(S.features({
+    id: 'why', title: 'Every video looks like your brand.',
+    items: [
+      { title: 'One brand file', text: 'Change it once, re-render everything.' },
+      { title: 'Repeatable frames', text: 'Each frame is a pure function of time.' },
+      { title: 'Fast edits', text: 'Re-render only the scenes you changed.' },
+    ],
+  }))
+  .add(S.end({ id: 'end', title: 'brand-motion', kicker: 'github.com/FultonG/brand-motion', logo: false }));
+
+Video.start();
+</script>
+</body>
+</html>

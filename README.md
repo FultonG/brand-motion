@@ -1,5 +1,7 @@
 # brand-motion
 
+![brand-motion intro: a storyboard becomes an on-brand video](media/intro/intro.gif)
+
 Make on-brand motion-graphics videos from a short storyboard: headlines, counting numbers, charts,
 diagrams, AI prompts and UI screens, all rendered to MP4. Every color, font and timing comes from
 one `BRANDING.md` file, so every video you make looks like it belongs to the same brand.
