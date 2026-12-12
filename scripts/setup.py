@@ -19,6 +19,8 @@ from pathlib import Path
 import yaml
 
 SKILL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brandlib  # noqa: E402
 TEMPLATES = SKILL / "templates"
 
 
@@ -82,12 +84,8 @@ def check_fonts(tk):
     """Warn when a font family is neither bundled nor installed (it would silently fall back)."""
     bundled = {f["family"] for f in tk["type"].get("fonts") or []}
     fams = {tk["type"][k]["family"] for k in ("display", "label", "mono") if tk["type"].get(k)}
-    try:
-        installed = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True).stdout
-    except FileNotFoundError:
-        return
-    for fam in fams - bundled:
-        if fam.lower() not in installed.lower():
+    for fam in sorted(fams - bundled):
+        if brandlib.font_installed(fam) is False:
             print(f"warning: font '{fam}' is not installed or bundled; text will fall back to a default face", file=sys.stderr)
 
 

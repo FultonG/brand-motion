@@ -6,7 +6,7 @@ A brand is a folder containing BRANDING.md. Brands live in the user library
 """
 from __future__ import annotations
 
-import os, re
+import os, re, shutil, subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -60,11 +60,24 @@ def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
+def _load_yaml(text: str, where) -> dict:
+    """Parse YAML that must be a mapping; any problem is a BrandError naming `where`."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise BrandError(f"{where} is not valid YAML: {str(e).splitlines()[0]}") from None
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise BrandError(f"{where} must be a YAML mapping (key: value), not a {type(data).__name__}")
+    return data
+
+
 def read_default(config_file: Path) -> str | None:
     if not config_file.is_file():
         return None
-    data = yaml.safe_load(config_file.read_text(encoding="utf-8")) or {}
-    value = data.get("default") if isinstance(data, dict) else None
+    data = _load_yaml(config_file.read_text(encoding="utf-8"), config_file)
+    value = data.get("default")
     return str(value) if value else None
 
 
@@ -78,7 +91,7 @@ def load_tokens(md: Path) -> dict:
     m = re.search(r"```ya?ml\s*\n(.*?)```", text, re.S)
     if not m:
         raise BrandError(f"No ```yaml tokens block found in {md}")
-    tokens = yaml.safe_load(m.group(1)) or {}
+    tokens = _load_yaml(m.group(1), f"the tokens block in {md}")
     for key in ("colors", "type", "motion", "format"):
         if key not in tokens:
             raise BrandError(f"BRANDING tokens are missing '{key}'")
@@ -119,13 +132,13 @@ def resolve(value: str | None, project: Path | None = None) -> Resolved:
         if r:
             return r
         raise BrandError(
-            f"'{value}' is neither an existing BRANDING.md path nor a known brand. "
+            f"unknown brand '{value}' (and not an existing BRANDING.md path). "
             + _available(brands_dir)
         )
     if project is not None:
         rec = Path(project) / "brand" / "source.yaml"
         if rec.is_file():
-            data = yaml.safe_load(rec.read_text(encoding="utf-8")) or {}
+            data = _load_yaml(rec.read_text(encoding="utf-8"), rec)
             recorded = data.get("name") or data.get("path")
             r = _lookup(str(recorded), "project") if recorded else None
             if not r:
@@ -144,3 +157,124 @@ def resolve(value: str | None, project: Path | None = None) -> Resolved:
         (f"default brand '{default}' not found. " if default else "no default brand set. ")
         + f"{_available(brands_dir)}. pass --brand or run brand.py use <name>"
     )
+
+
+# ---- check ----
+
+THEME_KEYS = ("bg", "fg", "muted", "line", "panel", "accent", "neutral")
+FONT_DIRS = [Path.home() / "Library" / "Fonts", Path("/Library/Fonts"), Path("/System/Library/Fonts")]
+FONT_EXTS = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2"}
+_HEX_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+
+
+def parse_hex(value) -> str | None:
+    """Normalise #rgb / #rrggbb to lowercase #rrggbb; None if invalid."""
+    if not isinstance(value, str) or not _HEX_RE.match(value):
+        return None
+    h = value[1:].lower()
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return "#" + h
+
+
+def _luminance(hex6: str) -> float:
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(int(hex6[i:i + 2], 16)) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG 2.x contrast ratio between two hex colors."""
+    pa, pb = parse_hex(a), parse_hex(b)
+    if not pa or not pb:
+        raise ValueError(f"invalid hex color: {a if not pa else b}")
+    hi, lo = sorted((_luminance(pa), _luminance(pb)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _norm_font(s: str) -> str:
+    return re.sub(r"[\s_-]", "", s).lower()
+
+
+def font_installed(family: str) -> bool | None:
+    """True/False if we can tell whether the family is installed, None if we can't."""
+    if shutil.which("fc-list"):
+        try:
+            out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True).stdout
+            return family.lower() in out.lower()
+        except OSError:
+            pass
+    dirs = [d for d in FONT_DIRS if d.is_dir()]
+    if not dirs:
+        return None
+    want = _norm_font(family)
+    return any(
+        f.suffix.lower() in FONT_EXTS and _norm_font(f.stem).startswith(want)
+        for d in dirs for f in d.rglob("*")
+    )
+
+
+def check(md: Path) -> tuple[list[str], list[str]]:
+    """Validate a BRANDING.md. Returns (errors, warnings); never raises."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    md = Path(md)
+    try:
+        tk = load_tokens(md)
+    except (BrandError, OSError) as e:
+        return [str(e)], warnings
+    colors = tk["colors"] if isinstance(tk["colors"], dict) else {}
+    themes = {}
+    for theme in ("dark", "light"):
+        t = colors.get(theme)
+        if not isinstance(t, dict):
+            errors.append(f"colors.{theme} is missing")
+            continue
+        themes[theme] = t
+        for key in THEME_KEYS:
+            if key not in t:
+                errors.append(f"colors.{theme}.{key} is missing")
+            elif parse_hex(t[key]) is None:
+                errors.append(f"colors.{theme}.{key} is not a valid hex color: {t[key]!r}")
+    for theme, t in themes.items():
+        ok = lambda k: parse_hex(t.get(k)) is not None
+        if ok("fg") and ok("bg") and (r := contrast(t["fg"], t["bg"])) < 4.5:
+            errors.append(f"{theme} fg/bg contrast is {r:.2f}, below 4.5")
+        for k in ("muted", "accent"):
+            if ok(k) and ok("bg") and (r := contrast(t[k], t["bg"])) < 3.0:
+                warnings.append(f"{theme} {k}/bg contrast is {r:.2f}, below 3.0")
+
+    ty = tk["type"] if isinstance(tk["type"], dict) else {}
+    bundled = set()
+    for f in ty.get("fonts") or []:
+        if not isinstance(f, dict) or not f.get("file"):
+            errors.append("type.fonts entry has no 'file'")
+            continue
+        bundled.add(f.get("family"))
+        path = md.parent / f["file"]
+        if not path.is_file():
+            errors.append(f"font file not found: {f['file']}")
+        elif not any(any(path.parent.glob(pat)) for pat in ("*OFL*", "*LICENSE*", "*license*")):
+            warnings.append(f"no license file (OFL/LICENSE) next to bundled font {path.name}")
+    for k in ("display", "label", "mono"):
+        fam = (ty.get(k) or {}).get("family") if isinstance(ty.get(k), dict) else None
+        if fam and fam not in bundled and font_installed(fam) is False:
+            warnings.append(f"font '{fam}' is not installed or bundled; text will fall back to a default face")
+
+    logo = tk.get("logo")
+    if not logo:
+        warnings.append(f"no logo set; the wordmark '{tk.get('wordmark') or tk.get('name')}' will be used")
+    elif not (md.parent / logo).is_file():
+        errors.append(f"logo file not found: {logo}")
+
+    if md.resolve() != (SKILL / "BRANDING.md").resolve():
+        try:
+            if themes and {k: colors.get(k) for k in ("dark", "light")} == {
+                k: load_tokens(SKILL / "BRANDING.md")["colors"].get(k) for k in ("dark", "light")
+            }:
+                warnings.append("colors are still the Oriel example; fill in this brand's colors")
+        except (BrandError, OSError):
+            pass
+    return errors, warnings

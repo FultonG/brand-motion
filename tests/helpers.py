@@ -38,7 +38,9 @@ def make_brand(brands_dir: Path, name: str, **color_overrides) -> Path:
     d.mkdir(parents=True, exist_ok=True)
     text = (SKILL / "BRANDING.md").read_text(encoding="utf-8")
     for key, val in color_overrides.items():
-        text = re.sub(rf'^(\s+{re.escape(key)}:\s*)"[^"]*"', rf'\g<1>"{val}"', text, flags=re.M)
+        text, n = re.subn(rf'^(\s+{re.escape(key)}:\s*)"[^"]*"', lambda m: f'{m.group(1)}"{val}"', text, flags=re.M)
+        if not n:
+            raise ValueError(f"color override {key}={val!r} matched nothing in BRANDING.md")
     md = d / "BRANDING.md"
     md.write_text(text, encoding="utf-8")
     shutil.copytree(SKILL / "brand-assets", d / "brand-assets", dirs_exist_ok=True)
