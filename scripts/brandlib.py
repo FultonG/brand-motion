@@ -202,8 +202,10 @@ def font_installed(family: str) -> bool | None:
     """True/False if we can tell whether the family is installed, None if we can't."""
     if shutil.which("fc-list"):
         try:
-            out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True).stdout
+            out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=10).stdout
             return family.lower() in out.lower()
+        except subprocess.TimeoutExpired:
+            return None
         except OSError:
             pass
     dirs = [d for d in FONT_DIRS if d.is_dir()]
@@ -223,7 +225,7 @@ def check(md: Path) -> tuple[list[str], list[str]]:
     md = Path(md)
     try:
         tk = load_tokens(md)
-    except (BrandError, OSError) as e:
+    except (BrandError, OSError, UnicodeDecodeError) as e:
         return [str(e)], warnings
     colors = tk["colors"] if isinstance(tk["colors"], dict) else {}
     themes = {}
@@ -249,8 +251,8 @@ def check(md: Path) -> tuple[list[str], list[str]]:
     ty = tk["type"] if isinstance(tk["type"], dict) else {}
     bundled = set()
     for f in ty.get("fonts") or []:
-        if not isinstance(f, dict) or not f.get("file"):
-            errors.append("type.fonts entry has no 'file'")
+        if not isinstance(f, dict) or not f.get("file") or not isinstance(f["file"], str):
+            errors.append("type.fonts entry has no valid 'file' (expected a path string)")
             continue
         bundled.add(f.get("family"))
         path = md.parent / f["file"]
@@ -266,15 +268,16 @@ def check(md: Path) -> tuple[list[str], list[str]]:
     logo = tk.get("logo")
     if not logo:
         warnings.append(f"no logo set; the wordmark '{tk.get('wordmark') or tk.get('name')}' will be used")
+    elif not isinstance(logo, str):
+        errors.append(f"logo must be a file path string, not {logo!r}")
     elif not (md.parent / logo).is_file():
         errors.append(f"logo file not found: {logo}")
 
     if md.resolve() != (SKILL / "BRANDING.md").resolve():
         try:
-            if themes and {k: colors.get(k) for k in ("dark", "light")} == {
-                k: load_tokens(SKILL / "BRANDING.md")["colors"].get(k) for k in ("dark", "light")
-            }:
+            oriel = load_tokens(SKILL / "BRANDING.md")["colors"]
+            if themes and all(colors.get(k) == oriel.get(k) for k in ("dark", "light")):
                 warnings.append("colors are still the Oriel example; fill in this brand's colors")
-        except (BrandError, OSError):
+        except (BrandError, OSError, UnicodeDecodeError):
             pass
     return errors, warnings

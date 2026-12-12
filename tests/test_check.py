@@ -145,3 +145,19 @@ class ParkedFixTests(unittest.TestCase):
         with isolated_env() as e:
             with self.assertRaises(ValueError):
                 make_brand(e.lib / "brands", "a", nokey="#000000")
+
+    def test_check_never_raises(self):
+        with isolated_env() as e:
+            md = make_brand(e.lib / "brands", "a")
+            bad = e.home / "bad.md"
+            bad.write_bytes(b"```yaml\ncolors: \xff\xfe\n```\n")
+            errors, _ = check(bad)
+            self.assertTrue(errors)
+            edit(md, "logo:", "logo: 5 #")
+            errors, _ = check(md)
+            self.assertTrue([x for x in errors if "logo" in x], errors)
+            md2 = make_brand(e.lib / "brands", "b")
+            text = md2.read_text(encoding="utf-8")
+            md2.write_text(text.replace('file: "brand-assets/fonts/DMSans-Variable.ttf"', "file: 7", 1), encoding="utf-8")
+            errors, _ = check(md2)
+            self.assertTrue([x for x in errors if "file" in x], errors)

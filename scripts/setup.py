@@ -13,27 +13,24 @@ Writes into the project folder:
 
 Re-run after editing BRANDING.md to restyle an existing video without touching video.html.
 """
-import argparse, json, re, shutil, subprocess, sys
+import argparse, json, re, shutil, sys
 from pathlib import Path
 
 import yaml
 
-SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brandlib  # noqa: E402
+from brandlib import BrandError, load_tokens, resolve  # noqa: E402
+
+SKILL = Path(__file__).resolve().parent.parent
 TEMPLATES = SKILL / "templates"
-
-
-def load_tokens(md_path: Path) -> dict:
-    text = md_path.read_text(encoding="utf-8")
-    m = re.search(r"```ya?ml\s*\n(.*?)```", text, re.S)
-    if not m:
-        sys.exit(f"No ```yaml tokens block found in {md_path}")
-    tokens = yaml.safe_load(m.group(1)) or {}
-    for key in ("colors", "type", "motion", "format"):
-        if key not in tokens:
-            sys.exit(f"BRANDING tokens are missing '{key}'")
-    return tokens
+HIDDEN_TEMPLATES = {"brand-card"}
+ORIGINS = {
+    "path": "--brand", "name": "--brand",
+    "project": "this project's saved brand",
+    "default": "default brand",
+    "fallback": "built-in example; set up your own with brand.py new",
+}
 
 
 def stack(name, generic):
@@ -95,7 +92,7 @@ def templates():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--brand", default=str(SKILL / "BRANDING.md"))
+    ap.add_argument("--brand", default=None, help="brand name or path to BRANDING.md")
     ap.add_argument("--out")
     ap.add_argument("--template", default="showcase", help="storyboard to start from (see --list-templates)")
     ap.add_argument("--force-template", action="store_true")
@@ -104,6 +101,8 @@ def main():
 
     if a.list_templates:
         for t in templates():
+            if t in HIDDEN_TEMPLATES:
+                continue
             first = (TEMPLATES / f"{t}.html").read_text(encoding="utf-8")
             m = re.search(r"<!--\s*template:\s*(.*?)-->", first, re.S)
             print(f"{t:18} {m.group(1).strip() if m else ''}")
@@ -113,9 +112,14 @@ def main():
     if a.template not in templates():
         sys.exit(f"unknown template '{a.template}'. Available: {', '.join(templates())}")
 
-    brand_md = Path(a.brand).resolve()
     out = Path(a.out).resolve()
-    tk = load_tokens(brand_md)
+    try:
+        res = resolve(a.brand, out)
+        brand_md = res.md.resolve()
+        tk = load_tokens(brand_md)
+    except BrandError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
     check_fonts(tk)
 
     (out / "brand" / "assets").mkdir(parents=True, exist_ok=True)
@@ -138,10 +142,13 @@ def main():
     (out / "brand" / "brand.css").write_text(build_css(tk), encoding="utf-8")
     (out / "brand" / "brand.js").write_text("window.BRAND = " + json.dumps(js_tokens, indent=2) + ";\n", encoding="utf-8")
 
+    source = {"name": res.name} if res.name else {"path": str(brand_md)}
+    (out / "brand" / "source.yaml").write_text(yaml.safe_dump(source), encoding="utf-8")
+
     vid = out / "video.html"
     if a.force_template or not vid.exists():
         shutil.copy2(TEMPLATES / f"{a.template}.html", vid)
-    print(f"project ready: {out}\n  storyboard: {vid}\n  brand: {brand_md} ({tk.get('name', 'unnamed')})")
+    print(f"project ready: {out}\n  storyboard: {vid}\n  brand: {res.name or brand_md} ({tk.get('name', 'unnamed')}) from {ORIGINS[res.origin]}")
 
 
 if __name__ == "__main__":
