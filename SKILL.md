@@ -17,7 +17,7 @@ Chrome or `playwright install chromium`, and ffmpeg.
 ## Files
 
 - `BRANDING.md` — the example brand ("Oriel") and the skeleton for new ones: tokens (YAML block, machine-read) plus voice/color/motion rules (prose). Read the active brand's `BRANDING.md` fully before writing a storyboard.
-- `references/scenes.md` — all 15 scene types with options, and how to write a custom scene. Read before writing `video.html`.
+- `references/scenes.md` — all 16 scene types with options, and how to write a custom scene. Read before writing `video.html`.
 - `templates/` — starter storyboards: `agent-demo`, `product-launch`, `results-report`, `how-it-works`, `showcase` (every scene, for checking a brand).
 - `runtime/` — engine (`motion.js`), scene library (`scenes.js`), base CSS. Copied into each project; don't edit per video.
 - `brand-assets/` — fonts (SIL OFL, licenses included) and logo for the example brand.

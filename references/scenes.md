@@ -26,6 +26,7 @@ with a true minus sign (−). Colors are token names: `'accent'`, `'neutral'`, `
 | `line` | a trend over time, one or more series |
 | `split` | 2–3 KPI panels side by side |
 | `flow` | input → hub → branches diagram |
+| `cycle` | a loop of steps around a hub, with an optional way out |
 | `steps` | numbered process, 2–5 steps |
 | `features` | 2–4 cards: benefits, capabilities |
 | `timeline` | milestones or a roadmap |
@@ -117,6 +118,27 @@ S.flow({
 })
 ```
 Omit `value` for a pure diagram. A packet travels to the `highlight` branch. `glyph`: character in the hub.
+
+## cycle
+```js
+S.cycle({
+  title: 'Tweak, check, repeat.',
+  hub: { label: 'BRANDING.md', sub: 'colors, type, motion', glyph: 'B' },
+  steps: [
+    { label: 'Write', sub: 'scenes as plain data' },
+    { label: 'Preview', sub: 'scrub in a browser' },
+    { label: 'Check', sub: 'a still per scene' },
+    { label: 'Adjust', sub: 'story or brand' },
+  ],
+  exit: { label: 'MP4', sub: 'rendered frame by frame', from: 2 },
+  laps: 2,
+})
+```
+Use it for work that repeats (iterate, review, retrain) where `flow` would wrongly suggest a one-way
+trip. Keep it to 3–6 steps. With an `exit`, the loop starts centered, then pans left to make room for it. Steps run clockwise and the `exit.from` step sits at 3 o'clock. A packet
+circles `laps` times (`lap` seconds each, default 1.6), then leaves along the accent exit line to the
+`exit` panel. Keep the exit step's label short (about 12 characters); it sits above the exit line.
+Without `exit`, the ring is centered and the packet keeps looping.
 
 ## steps
 ```js

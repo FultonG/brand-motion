@@ -29,6 +29,8 @@ Video
     series: [{ label: 'Plan', values: [10, 12, 14, 16, 18, 20] }, { label: 'Actual', values: [10, 13, 17, 19, 24, 28] }], max: 30 }))
   .add(S.flow({ id: 'flow', title: 'Scene: flow', source: { label: 'Input' }, hub: { label: 'Hub' },
     branches: [{ label: 'Option one', value: 30, suffix: '%' }, { label: 'Option two', value: 70, suffix: '%', highlight: true }] }))
+  .add(S.cycle({ id: 'cycle', title: 'Scene: cycle', hub: { label: 'Hub' },
+    steps: [{ label: 'Step one' }, { label: 'Step two' }, { label: 'Step three' }], exit: { label: 'Way out', sub: 'Sample label' } }))
   .add(S.split({ id: 'split', title: 'Scene: split', panels: [
     { label: 'Metric one', value: -40, suffix: '%', rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 60, color: 'accent' }] },
     { label: 'Metric two', value: 12, prefix: '+', suffix: '%', rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 112, max: 120, color: 'accent' }] }] }))

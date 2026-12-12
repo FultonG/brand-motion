@@ -27,27 +27,20 @@ Video
     tags: [{ text: '30-second', tag: 'Length' }, { text: 'launch video', tag: 'Template' }, { text: 'our brand', tag: 'BRANDING.md' }],
     cps: 38, send: true,
   }))
-  .add(S.flow({
-    id: 'system', title: 'One brand file styles everything.',
-    source: { label: 'Storyboard' }, hub: { label: 'BRANDING.md', sub: 'colors, type, motion', glyph: 'B' },
-    branches: [
-      { label: 'Stills', sub: 'check every scene' },
-      { label: 'MP4', sub: '1080p, rendered frame by frame', highlight: true },
-      { label: 'Live preview', sub: 'scrub it in a browser' },
-    ],
-  }))
-  .add(S.stat({ id: 'scenes', value: 15, label: 'scene types: headlines, charts, diagrams, prompts and screens.' }))
-  .add(S.steps({
-    id: 'how', title: 'From idea to MP4 in four steps.',
+  .add(S.cycle({
+    id: 'system', title: 'Tweak, check, repeat. One brand underneath.',
+    hub: { label: 'BRANDING.md', sub: 'colors, type, motion', glyph: 'B' },
     steps: [
-      { title: 'Set up', text: 'Start from one of five templates.' },
-      { title: 'Write', text: 'List scenes with plain data.' },
-      { title: 'Check', text: 'Look at a still from each scene.' },
-      { title: 'Render', text: 'Chrome draws, ffmpeg encodes.' },
+      { label: 'Write', sub: 'scenes as plain data' },
+      { label: 'Preview', sub: 'scrub in a browser' },
+      { label: 'Check', sub: 'a still per scene' },
+      { label: 'Adjust', sub: 'story or brand' },
     ],
+    exit: { label: 'MP4', sub: '1080p, rendered frame by frame', from: 2 },
   }))
+  .add(S.stat({ id: 'scenes', value: 16, label: 'scene types: headlines, charts, diagrams, prompts and screens.' }))
   .add(S.features({
-    id: 'why', title: 'Every video looks like your brand.',
+    id: 'why', theme: 'light', title: 'Every video looks like your brand.',
     items: [
       { title: 'One brand file', text: 'Change it once, re-render everything.' },
       { title: 'Repeatable frames', text: 'Each frame is a pure function of time.' },

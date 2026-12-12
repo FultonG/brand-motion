@@ -12,7 +12,7 @@ write the storyboard and render the video for you.
 
 ## What you get
 
-- **15 scene types:** title, section, stat, bars, columns, line, split, flow, steps, features,
+- **16 scene types:** title, section, stat, bars, columns, line, split, flow, cycle, steps, features,
   timeline, prompt, form (legacy screen), quote and end card. Each one takes plain data, for example
   `{ label: 'Search', value: 27 }`, and animates it the same way every time.
 - **5 starter templates:** `agent-demo`, `product-launch`, `results-report`, `how-it-works`, and

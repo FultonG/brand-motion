@@ -364,6 +364,117 @@
     };
   }
 
+  // ------------------------------------------------------------------ cycle
+  /** A loop of 3–6 steps around a hub; a packet circles `laps` times, then leaves along the exit.
+   * With an exit, the loop starts centered and pans aside to make room for the exit panel.
+   * {title, hub:{label, sub, glyph}, steps:[{label, sub}], exit:{label, sub, from: stepIndex}, laps:2, lap:1.6} */
+  function cycle(o) {
+    const N = o.steps.length;
+    const ex = o.exit || null;
+    const e = ex ? (ex.from != null ? ex.from : N - 1) : 0;   // exit step sits at 3 o'clock
+    const laps = o.laps != null ? o.laps : 2, lap = o.lap || 1.6;
+    const nodeAt = i => 0.75 + i * ST * 2;
+    const t0 = nodeAt(N - 1) + 0.5;                          // packet starts once every step is in
+    const ringT = (laps + ((e - 0) % N + N) % N / N) * lap;  // full laps, then on to the exit step
+    const exitT = 0.6, panT = 0.9;
+    const t1 = t0 + ringT, tx = t1 + panT - 0.1;           // loop done -> pan -> exit
+    const end = t1 + (ex ? panT + exitT + 0.5 : 0);
+    return {
+      id: o.id, theme: o.theme, dur: durFor(o, end),
+      build(root) {
+        const tl = titleEl(root, o.title || '');
+        const R = Math.min(250, H * 0.24), cy = H * 0.56;
+        const cx = ex ? MG + 290 + R : W / 2;                     // final position; with an exit it starts at W/2
+        const ang = i => ((i - e) / N) * Math.PI * 2;              // clockwise on screen, exit step at angle 0
+        const pt = i => ({ x: cx + R * Math.cos(ang(i)), y: cy + R * Math.sin(ang(i)) });
+        const a0 = pt(0), aH = { x: 2 * cx - a0.x, y: 2 * cy - a0.y };
+        const svg = s('svg', { width: W, height: H, class: 'abs', style: 'left:0;top:0' });
+        const ring = s('path', { d: `M${a0.x} ${a0.y} A${R} ${R} 0 1 1 ${aH.x} ${aH.y} A${R} ${R} 0 1 1 ${a0.x} ${a0.y}`, style: 'stroke:var(--neutral);stroke-width:3;fill:none' });
+        const g = s('g', {}); svg.append(g);                       // everything that pans
+        g.append(ring);
+        // chevrons midway between steps show the direction of travel
+        const chevs = o.steps.map((_, i) => {
+          const a = ang(i) + Math.PI / N, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a), deg = (a * 180) / Math.PI + 90;  // tangent, clockwise
+          return s('path', { d: 'M-6 -11 L6 0 L-6 11', transform: `translate(${x},${y}) rotate(${deg})`, style: 'stroke:var(--muted);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round' });
+        });
+        g.append(...chevs);
+        let exitLine = null, panelX = 0;
+        if (ex) {
+          const pe = pt(e); panelX = cx + R + 330;   // room for the exit step's label above the line
+          exitLine = s('path', { d: `M${pe.x + 24} ${pe.y} H${panelX - 16}`, style: 'stroke:var(--accent);stroke-width:3;fill:none' });
+          svg.append(exitLine);
+        }
+        const nodes = o.steps.map((_, i) => { const q = pt(i); return s('circle', { cx: q.x, cy: q.y, r: 16, style: 'fill:var(--bg);stroke:var(--fg);stroke-width:3' }); });
+        const dot = s('circle', { r: 12, style: 'fill:var(--accent)' });
+        g.append(...nodes, dot); root.append(svg);
+        const pan = h('div', { class: 'abs', style: { left: 0, top: 0, width: W + 'px', height: H + 'px' } }); root.append(pan);
+        // hub in the middle
+        const hubBox = h('div', { class: 'abs panel', style: { left: cx - 52 + 'px', top: cy - 74 + 'px', width: '104px', height: '104px', display: 'flex', alignItems: 'center', justifyContent: 'center' } },
+          [o.hub && o.hub.glyph ? h('div', { class: 'display accent', text: o.hub.glyph, style: { fontSize: '52px' } }) : h('div', { style: { width: '28px', height: '28px', background: 'var(--accent)' } })]);
+        const hubL = h('div', { class: 'label abs', style: { left: cx + 'px', top: cy + 46 + 'px', transform: 'translateX(-50%)', textAlign: 'center', whiteSpace: 'nowrap' } },
+          [(o.hub && o.hub.label) || '', o.hub && o.hub.sub ? h('div', { text: o.hub.sub, style: { fontSize: SZ.label * 0.8 + 'px', marginTop: '4px' } }) : null]);
+        pan.append(hubBox, hubL);
+        // step labels sit outside the ring; the exit step's label goes above it to leave the exit line clear
+        const labels = o.steps.map((stp, i) => {
+          const a = ang(i), q = pt(i), c = Math.cos(a), sn = Math.sin(a), off = 38;
+          const style = { whiteSpace: 'nowrap' };
+          if (ex && i === e) Object.assign(style, { left: q.x + 6 + 'px', top: q.y - 34 + 'px', transform: 'translateY(-100%)' });
+          else if (c > 0.5) Object.assign(style, { left: q.x + off + 'px', top: q.y + 'px', transform: 'translateY(-50%)' });
+          else if (c < -0.5) Object.assign(style, { left: q.x - off + 'px', top: q.y + 'px', transform: 'translate(-100%,-50%)', textAlign: 'right' });
+          else Object.assign(style, { left: q.x + 'px', top: q.y + (sn < 0 ? -off : off) + 'px', transform: sn < 0 ? 'translate(-50%,-100%)' : 'translateX(-50%)', textAlign: 'center' });
+          const el = h('div', { class: 'abs', style }, [
+            h('div', { class: 'display', text: stp.label, style: { fontSize: SZ.body * 1.15 + 'px' } }),
+            stp.sub ? h('div', { class: 'label', text: stp.sub, style: { fontSize: SZ.label * 0.85 + 'px', marginTop: '6px' } }) : null,
+          ]);
+          const wrap = h('div', { class: 'abs', style: { left: 0, top: 0 } }, [el]);
+          pan.append(wrap); return wrap;
+        });
+        let panel = null;
+        if (ex) {
+          const ph = 130, pe = pt(e);
+          panel = h('div', { class: 'abs panel', style: { left: panelX + 'px', top: pe.y - ph / 2 + 'px', width: W - MG - panelX + 'px', height: ph + 'px' } }, [
+            h('div', { class: 'abs', style: { left: '36px', top: '50%', transform: 'translateY(-50%)' } }, [
+              h('div', { class: 'display', text: ex.label || '', style: { fontSize: SZ.h2 + 'px' } }),
+              ex.sub ? h('div', { class: 'label', text: ex.sub, style: { marginTop: '8px' } }) : null,
+            ]),
+          ]);
+          root.append(panel);
+        }
+        prepDraw(ring); if (exitLine) prepDraw(exitLine);
+        return { tl, g, pan, dx0: ex ? W / 2 - cx : 0, ring, chevs, nodes, dot, hubBox, hubL, labels, exitLine, panel, corner: cornerLogo(root, o) };
+      },
+      update(t, st) {
+        enter(st.tl, t, 0);
+        draw(st.ring, p(t, 0.3, 1.1, 'in-out-cubic'));
+        st.chevs.forEach((c, i) => (c.style.opacity = p(t, 1.0 + i * 0.05, 0.4)));
+        st.hubBox.style.opacity = p(t, 0.5, 0.4); st.hubL.style.opacity = p(t, 0.6, 0.4);
+        // ring progress of the packet, in steps travelled from step 0
+        const sp = t < t0 ? -1 : (ex ? Math.min(ringT, t - t0) : t - t0) / lap * N;   // no exit: keeps looping
+        st.nodes.forEach((n, i) => {
+          const k = p(t, nodeAt(i), 0.5, 'out-back');
+          n.style.opacity = p(t, nodeAt(i), 0.2);
+          // a node swells briefly as the packet passes it
+          let pulse = 0;
+          if (sp >= 0) for (let v = i; v <= sp + 0.5; v += N) pulse = Math.max(pulse, 1 - Math.min(1, Math.abs(sp - v) * 2.5));
+          n.setAttribute('r', 16 * lerp(0.4, 1, k) * (1 + 0.35 * pulse));
+          enter(st.labels[i], t, nodeAt(i) + 0.08, { rise: 16 });
+        });
+        let q, show = t >= t0;
+        const dx = st.dx0 * (1 - p(t, t1, panT, 'in-out-cubic'));
+        st.g.setAttribute('transform', `translate(${dx},0)`); st.pan.style.transform = `translateX(${dx}px)`;
+        if (t < tx || !st.exitLine) q = along(st.ring, ((sp / N) % 1 + 1) % 1);
+        else q = along(st.exitLine, p(t, tx, exitT, 'in-out-cubic'));
+        st.dot.setAttribute('cx', q.x); st.dot.setAttribute('cy', q.y);
+        st.dot.style.opacity = show ? 1 - (st.exitLine ? p(t, tx + exitT - 0.1, 0.2) : 0) : 0;
+        if (st.exitLine) {
+          draw(st.exitLine, p(t, tx, exitT, 'in-out-cubic'));
+          enter(st.panel, t, tx + exitT * 0.6, { rise: 12 });
+        }
+        if (st.corner) st.corner.style.opacity = p(t, 0.2, 0.6);
+      },
+    };
+  }
+
   // ------------------------------------------------------------------ split
   /** Side-by-side KPI panels.
    * {title, panels:[{label, value, prefix, suffix, decimals, sign, rows:[{label, value, max, color}], foot, at}]} */
@@ -790,5 +901,5 @@
     };
   }
 
-  window.Scenes = { title, section, stat, bars, columns, flow, split, end, prompt, form, steps, features, line, timeline, quote, wordmark, durFor };
+  window.Scenes = { title, section, stat, bars, columns, flow, cycle, split, end, prompt, form, steps, features, line, timeline, quote, wordmark, durFor };
 })();
