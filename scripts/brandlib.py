@@ -87,7 +87,10 @@ def write_default(config_file: Path, name: str) -> None:
 
 
 def load_tokens(md: Path) -> dict:
-    text = md.read_text(encoding="utf-8")
+    try:
+        text = md.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise BrandError(f"{md} is not valid UTF-8 text") from None
     m = re.search(r"```ya?ml\s*\n(.*?)```", text, re.S)
     if not m:
         raise BrandError(f"No ```yaml tokens block found in {md}")
@@ -157,6 +160,49 @@ def resolve(value: str | None, project: Path | None = None) -> Resolved:
         (f"default brand '{default}' not found. " if default else "no default brand set. ")
         + f"{_available(brands_dir)}. pass --brand or run brand.py use <name>"
     )
+
+
+# ---- copy ----
+
+_LICENSE_GLOBS = ("*OFL*", "*LICENSE*", "*license*")
+
+
+def copy_brand(src_md: Path, dest_dir: Path, rename: str | None = None) -> Path:
+    """Copy a BRANDING.md and the fonts/logo it references into dest_dir; return the new md.
+    Fonts (plus licence files beside them) go to fonts/, the logo to the brand root, and
+    the paths in the tokens block are rewritten. rename replaces `name:` and `wordmark:`."""
+    src_md, dest_dir = Path(src_md), Path(dest_dir)
+    tk = load_tokens(src_md)
+    text = src_md.read_text(encoding="utf-8")
+    m = re.search(r"```ya?ml\s*\n(.*?)```", text, re.S)
+    block, start = m.group(1), m.start(1)
+    sub = {}  # original path string -> new relative path
+    todo = []  # (source file, destination file)
+    for f in (tk["type"] or {}).get("fonts") or []:
+        if isinstance(f, dict) and isinstance(f.get("file"), str):
+            src = src_md.parent / f["file"]
+            if src.is_file():
+                sub[f["file"]] = f"fonts/{src.name}"
+                todo.append((src, dest_dir / "fonts" / src.name))
+                for pat in _LICENSE_GLOBS:
+                    todo += [(l, dest_dir / "fonts" / l.name) for l in src.parent.glob(pat) if l.is_file()]
+    logo = tk.get("logo")
+    if isinstance(logo, str) and (src_md.parent / logo).is_file():
+        sub[logo] = (src_md.parent / logo).name
+        todo.append((src_md.parent / logo, dest_dir / sub[logo]))
+    for old, new in sub.items():
+        block = re.sub(r"(?<![\w./-])" + re.escape(old) + r"(?![\w./-])", new, block)
+    if rename:
+        for key in ("name", "wordmark"):
+            block = re.sub(rf"^({key}:[ \t]*)(?:\"[^\"]*\"|'[^']*'|[^#\n]*?)([ \t]*(?:#.*)?)$",
+                           lambda mm: mm.group(1) + rename + mm.group(2), block, count=1, flags=re.M)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for src, dst in todo:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+    out = dest_dir / "BRANDING.md"
+    out.write_text(text[:start] + block + text[start + len(m.group(1)):], encoding="utf-8")
+    return out
 
 
 # ---- check ----
@@ -254,7 +300,8 @@ def check(md: Path) -> tuple[list[str], list[str]]:
         if not isinstance(f, dict) or not f.get("file") or not isinstance(f["file"], str):
             errors.append("type.fonts entry has no valid 'file' (expected a path string)")
             continue
-        bundled.add(f.get("family"))
+        if isinstance(f.get("family"), str):
+            bundled.add(f["family"])
         path = md.parent / f["file"]
         if not path.is_file():
             errors.append(f"font file not found: {f['file']}")
@@ -262,7 +309,9 @@ def check(md: Path) -> tuple[list[str], list[str]]:
             warnings.append(f"no license file (OFL/LICENSE) next to bundled font {path.name}")
     for k in ("display", "label", "mono"):
         fam = (ty.get(k) or {}).get("family") if isinstance(ty.get(k), dict) else None
-        if fam and fam not in bundled and font_installed(fam) is False:
+        if fam and not isinstance(fam, str):
+            errors.append(f"type.{k}.family must be a string, not {fam!r}")
+        elif fam and fam not in bundled and font_installed(fam) is False:
             warnings.append(f"font '{fam}' is not installed or bundled; text will fall back to a default face")
 
     logo = tk.get("logo")
