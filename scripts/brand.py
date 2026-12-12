@@ -11,7 +11,7 @@
 
 Exit codes: 0 ok, 1 check errors, 2 usage or brand problem. Never prompts.
 """
-import argparse, subprocess, sys, tempfile, zipfile
+import argparse, json, os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -52,23 +52,36 @@ def cmd_new(a):
         slug = brandlib.slugify(name)
         raise BrandError(f"invalid name '{name}'" + (f"; try '{slug}'" if slug else "; use lowercase letters, digits and hyphens"))
     root = brandlib.library_dir()
-    dest = root / name
-    if dest.exists():
-        raise BrandError(f"brand '{name}' already exists at {dest}")
     if a.src:
         src = Path(a.src).expanduser()
         src_md = src / "BRANDING.md" if src.is_dir() else src
         if not src_md.is_file():
             raise BrandError(f"no BRANDING.md at {a.src}")
+    adopted = brandlib.adopt_bundled()
+    if adopted:
+        print(f"copied {len(adopted)} bundled brand{'s' if len(adopted) != 1 else ''} into {root} "
+              "so they stay in the next package")
+    dest = root / name
+    if dest.exists():
+        raise BrandError(f"brand '{name}' already exists at {dest}")
+    errors = []
+    if a.src:
         md = brandlib.copy_brand(src_md, dest, None)
+        errors, warnings = brandlib.check(md)
+        for e in errors:
+            print(f"error: {e}")
+        for w in warnings:
+            print(f"warning: {w}")
     else:
         md = brandlib.copy_brand(SKILL / "BRANDING.md", dest, name)
-    config = brandlib.user_root() / "config.yaml"
-    first = brandlib.list_brands(root) == [name]
+    first = brandlib.list_brands(root) == [name] and not adopted and not errors
     if first:
-        brandlib.write_default(config, name)
+        brandlib.write_default(brandlib.user_root() / "config.yaml", name)
     print(f"created {md}")
     print(f"default: {'yes' if first else 'no'}")
+    if errors:
+        print(f"{len(errors)} error{'s' if len(errors) != 1 else ''}: fix them in {md}, then run `brand.py check {name}`")
+        return 1
     return 0
 
 
@@ -82,7 +95,16 @@ def cmd_use(a):
 
 
 def cmd_path(a):
-    print(brandlib.resolve(a.name).md.resolve())
+    r = brandlib.resolve(a.name)
+    md = r.md.resolve()
+    bundled = brandlib.bundled_dir()
+    if r.name and md.is_relative_to(bundled.resolve()) and not os.access(bundled, os.W_OK):
+        adopted = brandlib.adopt_bundled()
+        if adopted:
+            print(f"copied {len(adopted)} bundled brands into {brandlib.library_dir()} "
+                  "because the skill folder is read-only; edit the copy", file=sys.stderr)
+        md = (brandlib.library_dir() / r.name / "BRANDING.md").resolve()
+    print(md)
     return 0
 
 
@@ -97,6 +119,20 @@ def cmd_check(a):
     return 1 if errors else 0
 
 
+def _force_card_format(project: Path) -> None:
+    """The brand card is laid out for 1920x1080 whatever the brand's own format is."""
+    css = project / "brand" / "brand.css"
+    text = css.read_text(encoding="utf-8")
+    text = re.sub(r"(--w:\s*)\d+px", r"\g<1>1920px", text)
+    text = re.sub(r"(--h:\s*)\d+px", r"\g<1>1080px", text)
+    css.write_text(text, encoding="utf-8")
+    js = project / "brand" / "brand.js"
+    body = js.read_text(encoding="utf-8").strip()
+    tokens = json.loads(body[len("window.BRAND = "):].rstrip(";"))
+    tokens["format"] = {**(tokens.get("format") or {}), "width": 1920, "height": 1080}
+    js.write_text("window.BRAND = " + json.dumps(tokens, indent=2) + ";\n", encoding="utf-8")
+
+
 def cmd_show(a):
     from PIL import Image
     r = brandlib.resolve(a.name)
@@ -106,8 +142,10 @@ def cmd_show(a):
     scripts = Path(__file__).resolve().parent
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for cmd in ([scripts / "setup.py", "--brand", str(r.md), "--template", "brand-card", "--out", str(tmp)],
-                    [scripts / "render.py", str(tmp / "video.html"), "--stills", "--still-dir", str(tmp / "stills")]):
+        for i, cmd in enumerate(([scripts / "setup.py", "--brand", str(r.md), "--template", "brand-card", "--out", str(tmp)],
+                                 [scripts / "render.py", str(tmp / "video.html"), "--stills", "--still-dir", str(tmp / "stills")])):
+            if i == 1:
+                _force_card_format(tmp)
             p = subprocess.run([sys.executable, *map(str, cmd)], capture_output=True, text=True)
             if p.returncode:
                 raise BrandError(f"{cmd[0].name} failed:\n{(p.stderr or p.stdout).strip()}")
@@ -125,15 +163,14 @@ def cmd_show(a):
     return 0
 
 
-_SKIP_DIRS = {".git", "docs", "tests", "__pycache__", "stills", "my_video", ".superpowers"}
+_INCLUDE = ("SKILL.md", "README.md", "LICENSE", "BRANDING.md", "requirements.txt",
+            "brand-assets", "references", "runtime", "scripts", "templates")
 
 
-def _skip(rel: Path) -> bool:
-    if rel.parts[0] == "brands":  # the skill's own brands/ is replaced by the selection
-        return True
-    if any(p in _SKIP_DIRS or p.endswith("_scenes") for p in rel.parts[:-1] + (rel.parts[-1],)):
-        return True
-    return rel.suffix in (".mp4", ".zip") or rel.name == ".DS_Store"
+def _include(rel: Path) -> bool:
+    if rel.parts[0] not in _INCLUDE:
+        return False
+    return "__pycache__" not in rel.parts and rel.suffix != ".pyc" and rel.name != ".DS_Store"
 
 
 def cmd_package(a):
@@ -153,6 +190,9 @@ def cmd_package(a):
         failed = failed or bool(errors)
     if failed:
         return 1
+    omitted = [n for n in brandlib.list_brands(brandlib.bundled_dir()) if n not in names]
+    if omitted:
+        print(f"warning: bundled brands not in this package: {', '.join(omitted)}")
     default = current_default(brands_dir, config)
     if default not in names:
         default = names[0]
@@ -167,7 +207,7 @@ def cmd_package(a):
         with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(SKILL.rglob("*")):
                 rel = f.relative_to(SKILL)
-                if f.is_file() and not _skip(rel):
+                if f.is_file() and _include(rel):
                     z.write(f, Path("brand-motion", rel).as_posix())
             for f in sorted(stage.rglob("*")):
                 if f.is_file():
@@ -199,7 +239,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         return a.fn(a)
-    except BrandError as e:
+    except (BrandError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 

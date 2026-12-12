@@ -62,7 +62,7 @@ python3 scripts/brand.py use acme              # make it the default
 python3 scripts/setup.py --out my_video --template product-launch --brand acme
 ```
 
-- `brand.py new acme --from path/to/BRANDING.md` imports an existing brand and its assets instead.
+- `brand.py new acme --from path/to/BRANDING.md` imports an existing brand and its assets instead (then run `brand.py check`/`show`; it prints any problems and exits 1 on errors).
 - `brand.py list` shows your brands, `brand.py check acme` validates one (contrast, fonts, logo).
 - Without `--brand`, a project reuses the brand it was made with, then the default. With no brands at
   all you get the example brand, Oriel.

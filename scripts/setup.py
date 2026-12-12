@@ -110,7 +110,8 @@ def main():
     if not a.out:
         ap.error("--out is required")
     if a.template not in templates():
-        sys.exit(f"unknown template '{a.template}'. Available: {', '.join(templates())}")
+        shown = [t for t in templates() if t not in HIDDEN_TEMPLATES]
+        sys.exit(f"unknown template '{a.template}'. Available: {', '.join(shown)}")
 
     out = Path(a.out).resolve()
     try:
@@ -142,7 +143,12 @@ def main():
     (out / "brand" / "brand.css").write_text(build_css(tk), encoding="utf-8")
     (out / "brand" / "brand.js").write_text("window.BRAND = " + json.dumps(js_tokens, indent=2) + ";\n", encoding="utf-8")
 
-    source = {"name": res.name} if res.name else {"path": str(brand_md)}
+    if res.name:
+        source = {"name": res.name}
+    elif res.origin == "fallback":
+        source = {"fallback": True}  # not the skill's absolute path: the skill folder may move
+    else:
+        source = {"path": str(brand_md)}
     (out / "brand" / "source.yaml").write_text(yaml.safe_dump(source), encoding="utf-8")
 
     vid = out / "video.html"

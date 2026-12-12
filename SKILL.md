@@ -91,7 +91,7 @@ Don't copy another company's identity (logo, distinctive palette, typeface, layo
 
 ### First-time setup from references (website, guidelines PDF, logo, screenshots, video)
 1. Gather the references. Run `python3 SKILL_DIR/scripts/palette.py ref.png` on images or video, and read any guidelines or site yourself.
-2. `python3 SKILL_DIR/scripts/brand.py new <name>` (lowercase letters, digits, hyphens). It prints the brand folder. If this is the user's own brand and other brands exist, ask whether it should become the default (`brand.py use <name>`); the first brand becomes the default automatically.
+2. `python3 SKILL_DIR/scripts/brand.py new <name>` (lowercase letters, digits, hyphens). It prints the brand folder. If this is the user's own brand and other brands exist, ask whether it should become the default (`brand.py use <name>`); the first brand becomes the default automatically. `new <name> --from <BRANDING.md or folder>` imports an existing brand and its assets, and prints any `check` errors and warnings; then run `brand.py check`/`show`. If the user library is empty and bundled brands exist, `new` first copies them in so they stay in the next package.
 3. Fill in the tokens and prose in the printed `BRANDING.md`: `bg`, `fg`, `muted`, `line`, `panel`, `accent` and `neutral` for the dark and light themes (use a darker accent on light backgrounds for contrast), then rewrite the voice, color, motion and don'ts sections. Put font files (with their licenses) and the logo, ideally an SVG, in the brand folder and reference them from `type.fonts` and `logo`. Only bundle fonts whose license allows redistribution.
 4. Add a short `## Sources` section to `BRANDING.md` listing which values came from the references and which you guessed, so later updates know what is authoritative.
 5. `python3 SKILL_DIR/scripts/brand.py show <name>` runs `check` and renders a brand card PNG. Show the user the card with a short found/guessed summary in your message. Iterate until they approve.
@@ -115,14 +115,7 @@ Each chat runs in a fresh sandbox where `~` does not persist, so brands travel i
 - In Claude Code, `package` is optional. Use it only to move brands to desktop. The zip is a private file for the user's own account; never commit or publish it.
 
 ## Gotchas
-- In a desktop sandbox the skill folder may be read-only, and `package` uses the user library as soon as it has any brand, ignoring the bundled ones. So before editing, copy every bundled brand into the user library, not just the one you are changing, and restore the default (note it from `brand.py list`, the `*` line, first):
-  ```bash
-  python3 SKILL_DIR/scripts/brand.py list
-  for d in SKILL_DIR/brands/*/; do python3 SKILL_DIR/scripts/brand.py new "$(basename "$d")" --from "$d"; done
-  python3 SKILL_DIR/scripts/brand.py use <previous default>
-  python3 SKILL_DIR/scripts/brand.py list    # confirm every brand and the default are there
-  ```
-  Then edit the copy and run `package`.
+- In a sandbox where the skill folder is read-only, `brand.py path <name>` first copies the bundled brands to a writable library and prints the editable copy; edit that, then `package`.
 - Fonts must exist where rendering happens. Web-font URLs may not load, so bundle the files. `setup.py` warns when a family is missing.
 - `update(t)` must be deterministic (no `Date.now`, unseeded random numbers or CSS transitions).
 - Scene durations auto-fit the animation plus hold time. Set `dur` only to sync with music or voiceover.

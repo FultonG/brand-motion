@@ -142,6 +142,8 @@ def resolve(value: str | None, project: Path | None = None) -> Resolved:
         rec = Path(project) / "brand" / "source.yaml"
         if rec.is_file():
             data = _load_yaml(rec.read_text(encoding="utf-8"), rec)
+            if data.get("fallback"):  # built with the bundled example; it stays that way
+                return Resolved(SKILL / "BRANDING.md", None, "project")
             recorded = data.get("name") or data.get("path")
             r = _lookup(str(recorded), "project") if recorded else None
             if not r:
@@ -162,6 +164,24 @@ def resolve(value: str | None, project: Path | None = None) -> Resolved:
     )
 
 
+def adopt_bundled() -> list[str]:
+    """Copy every bundled brand (and the bundled default) into the user library.
+    No-op, returning [], if the user library already has brands or there are no bundled ones.
+    Returns the names copied."""
+    if list_brands(library_dir()):
+        return []
+    bundled = bundled_dir()
+    names = list_brands(bundled)
+    if not names:
+        return []
+    for n in names:
+        copy_brand(bundled / n / "BRANDING.md", library_dir() / n, None)
+    default = read_default(bundled / "config.yaml")
+    if default in names:
+        write_default(user_root() / "config.yaml", default)
+    return names
+
+
 # ---- copy ----
 
 _LICENSE_GLOBS = ("*OFL*", "*LICENSE*", "*license*")
@@ -173,12 +193,16 @@ def copy_brand(src_md: Path, dest_dir: Path, rename: str | None = None) -> Path:
     the paths in the tokens block are rewritten. rename replaces `name:` and `wordmark:`."""
     src_md, dest_dir = Path(src_md), Path(dest_dir)
     tk = load_tokens(src_md)
+    if not isinstance(tk["type"], dict):
+        raise BrandError(f"'type' in {src_md} must be a mapping (display, label, mono, fonts)")
+    if tk["type"].get("fonts") is not None and not isinstance(tk["type"]["fonts"], list):
+        raise BrandError(f"'type.fonts' in {src_md} must be a list of {{family, file}} entries")
     text = src_md.read_text(encoding="utf-8")
     m = re.search(r"```ya?ml\s*\n(.*?)```", text, re.S)
     block, start = m.group(1), m.start(1)
     sub = {}  # original path string -> new relative path
     todo = []  # (source file, destination file)
-    for f in (tk["type"] or {}).get("fonts") or []:
+    for f in tk["type"].get("fonts") or []:
         if isinstance(f, dict) and isinstance(f.get("file"), str):
             src = src_md.parent / f["file"]
             if src.is_file():
@@ -303,8 +327,14 @@ def check(md: Path) -> tuple[list[str], list[str]]:
                 warnings.append(f"{theme} {k}/bg contrast is {r:.2f}, below 3.0")
 
     ty = tk["type"] if isinstance(tk["type"], dict) else {}
+    if not isinstance(tk["type"], dict):
+        errors.append(f"type must be a mapping (display, label, mono, fonts), not {tk['type']!r}")
+    fonts = ty.get("fonts") or []
+    if not isinstance(fonts, list):
+        errors.append(f"type.fonts must be a list of {{family, file}} entries, not {fonts!r}")
+        fonts = []
     bundled = set()
-    for f in ty.get("fonts") or []:
+    for f in fonts:
         if not isinstance(f, dict) or not f.get("file") or not isinstance(f["file"], str):
             errors.append("type.fonts entry has no valid 'file' (expected a path string)")
             continue
