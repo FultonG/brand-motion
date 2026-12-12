@@ -80,15 +80,20 @@ class PackageTests(unittest.TestCase):
     def test_packaged_skill_resolves_bundled(self):
         self.two()
         self.assertEqual(run("package", "--out", str(self.zip)).returncode, 0)
-        with tempfile.TemporaryDirectory() as t:
+        with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as empty:
             zipfile.ZipFile(self.zip).extractall(t)
+            skill = Path(t) / "brand-motion"
             env = os.environ.copy()
             env.pop("BRAND_MOTION_BUNDLED_DIR", None)
-            r = subprocess.run([sys.executable, str(Path(t) / "brand-motion" / "scripts" / "setup.py"),
+            env.update(HOME=empty, BRAND_MOTION_HOME=empty)
+            r = subprocess.run([sys.executable, str(skill / "scripts" / "setup.py"),
                                 "--out", str(Path(t) / "proj")], capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("default brand", r.stdout)
             self.assertIn("beta", r.stdout)
+            self.assertNotIn(str(self.e.lib), r.stdout)
+            src = yaml.safe_load((Path(t) / "proj" / "brand" / "source.yaml").read_text())
+            self.assertEqual(src.get("name"), "beta")
 
 
 class CopyBrandFixTests(unittest.TestCase):
