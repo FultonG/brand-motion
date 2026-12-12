@@ -1,4 +1,4 @@
-import os, stat, subprocess, sys, tempfile, unittest, zipfile
+import os, shutil, stat, subprocess, sys, tempfile, unittest, zipfile
 from pathlib import Path
 
 import yaml
@@ -127,22 +127,18 @@ class ShowFormatTests(unittest.TestCase):
 
 class PackageIncludeListTests(unittest.TestCase):
     def test_stray_root_files_excluded(self):
+        # work on a throwaway copy of the skill so the real checkout is never touched
         with isolated_env() as e, tempfile.TemporaryDirectory() as t:
             make_brand(e.lib / "brands", "acme")
-            stray = [SKILL / ".env", SKILL / "brand-card-x.png", SKILL / "stray-notes.txt"]
-            for s in stray:
-                s.write_text("x")
-            (SKILL / ".venvtest").mkdir()
-            (SKILL / ".venvtest" / "f").write_text("x")
-            try:
-                z = Path(t) / "s.zip"
-                self.assertEqual(run("package", "--out", str(z)).returncode, 0)
-                n = zipfile.ZipFile(z).namelist()
-            finally:
-                for s in stray:
-                    s.unlink()
-                (SKILL / ".venvtest" / "f").unlink()
-                (SKILL / ".venvtest").rmdir()
+            skill = Path(t) / "skill"
+            shutil.copytree(SKILL, skill, ignore=shutil.ignore_patterns(".git", ".superpowers", "__pycache__"))
+            for name in (".env", "brand-card-x.png", "stray-notes.txt"):
+                (skill / name).write_text("x")
+            (skill / ".venvtest").mkdir()
+            (skill / ".venvtest" / "f").write_text("x")
+            z = Path(t) / "s.zip"
+            self.assertEqual(run("package", "--out", str(z), script=skill / "scripts" / "brand.py").returncode, 0)
+            n = zipfile.ZipFile(z).namelist()
             for bad in (".env", "brand-card-x.png", "stray-notes.txt", ".venvtest"):
                 self.assertFalse([x for x in n if bad in x], bad)
             for good in ("SKILL.md", "README.md", "scripts/brand.py", "runtime/motion.js", "templates/showcase.html"):
@@ -176,6 +172,8 @@ class MiscFixTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual((out / "brand" / "brand.js").read_text(), before)
             self.assertIn("saved brand", r.stdout)
+            # the marker survives re-runs instead of turning into the skill's absolute path
+            self.assertEqual(yaml.safe_load((out / "brand" / "source.yaml").read_text()), {"fallback": True})
 
     def test_bad_type_values_are_errors_not_crashes(self):
         with isolated_env() as e:

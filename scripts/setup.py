@@ -145,7 +145,7 @@ def main():
 
     if res.name:
         source = {"name": res.name}
-    elif res.origin == "fallback":
+    elif res.origin == "fallback" or (res.origin == "project" and brand_md == (SKILL / "BRANDING.md").resolve()):
         source = {"fallback": True}  # not the skill's absolute path: the skill folder may move
     else:
         source = {"path": str(brand_md)}
