@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- template: Metrics recap: headline number, trend, comparisons, milestones. Numbers are sample data. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Results report</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Storyboard: one Video.add() per scene, in order. Scene options: references/scenes.md.
+   Replace every placeholder (text, numbers, names) with real material before publishing. */
+const S = Scenes;
+
+Video
+  .add(S.title({ id: 'hook', kicker: 'Q3 in review · sample data', lines: ['A quarter of', 'steady growth.'], accent: [1] }))
+  .add(S.stat({ id: 'headline', index: 1, value: 48, prefix: '+', suffix: '%', label: 'weekly active teams since July.', bar: 0.48 }))
+  .add(S.line({
+    id: 'trend', title: 'Growth held every month.', caption: 'Weekly active teams · thousands',
+    x: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
+    series: [
+      { label: 'Last year', values: [8, 8.4, 8.9, 9.1, 9.6, 9.8, 10.1, 10.4, 10.6] },
+      { label: 'This year', values: [9, 9.8, 10.9, 11.6, 12.8, 13.5, 14.9, 16.4, 17.8] },
+    ],
+    min: 0, max: 20, suffix: 'k', decimals: 1,
+  }))
+  .add(S.bars({
+    id: 'channels', title: 'Where new teams came from.', max: 50, suffix: '%', axis: [0, 25, 50],
+    rows: [
+      { label: 'Word of mouth', value: 41, color: 'accent' },
+      { label: 'Search', value: 27 },
+      { label: 'Partners', value: 19 },
+      { label: 'Events', value: 13 },
+    ],
+    footnote: 'Share of new teams · Q3 · sample data',
+  }))
+  .add(S.columns({
+    id: 'regions', title: 'Faster responses in every region.', caption: 'Median first response · minutes',
+    series: [{ label: 'Q2', color: 'neutral' }, { label: 'Q3', color: 'accent' }], suffix: 'm', max: 40,
+    groups: [
+      { label: 'Americas', values: [32, 18], delta: '−44%' },
+      { label: 'Europe', values: [28, 17], delta: '−39%' },
+      { label: 'Asia-Pacific', values: [36, 21], delta: '−42%' },
+    ],
+    footnote: { value: '−39% to −44%', text: 'faster first response' },
+  }))
+  .add(S.split({
+    id: 'health', title: 'Bigger, and happier.',
+    panels: [
+      { label: 'Retention', value: 94, suffix: '%', rows: [{ label: 'Q2', value: 89 }, { label: 'Q3', value: 94, color: 'accent' }] },
+      { label: 'Satisfaction', value: 4.7, decimals: 1, suffix: '/5', rows: [{ label: 'Q2', value: 4.4, max: 5, suffix: '', decimals: 1 }, { label: 'Q3', value: 4.7, max: 5, suffix: '', decimals: 1, color: 'accent' }] },
+    ],
+  }))
+  .add(S.timeline({
+    id: 'next', title: "What's next.",
+    events: [
+      { when: 'Oct', label: 'Mobile app beta' }, { when: 'Nov', label: 'Team analytics' },
+      { when: 'Dec', label: 'EU data region', highlight: true }, { when: 'Q1', label: 'Public API' },
+    ],
+  }))
+  .add(S.end({ id: 'end', title: 'Thank you', kicker: 'From the team at' }));
+
+Video.start();
+</script>
+</body>
+</html>

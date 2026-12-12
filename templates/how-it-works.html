@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- template: Explainer: a question, the steps, the system behind it, the benefits. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>How it works</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Storyboard: one Video.add() per scene, in order. Scene options: references/scenes.md.
+   Replace every placeholder (text, numbers, names) with real material before publishing. */
+const S = Scenes;
+
+Video
+  .add(S.title({ id: 'hook', lines: ['How does a package', 'find its way to you?'], accent: [1] }))
+  .add(S.steps({
+    id: 'journey', title: 'Four hand-offs, one tracking number.',
+    steps: [
+      { title: 'Packed', text: 'Scanned at the warehouse.' },
+      { title: 'Sorted', text: 'Routed by destination hub.' },
+      { title: 'Shipped', text: 'Line-haul to the local depot.' },
+      { title: 'Delivered', text: 'Last mile to your door.' },
+    ],
+  }))
+  .add(S.flow({
+    id: 'routing', title: 'Every scan updates the route.',
+    source: { label: 'Scan event' }, hub: { label: 'Router', sub: 'rules + live traffic' },
+    branches: [
+      { label: 'Same-day courier', sub: 'within 20 km' },
+      { label: 'Regional van', sub: 'next morning', highlight: true },
+      { label: 'Air freight', sub: 'cross-country' },
+    ],
+  }))
+  .add(S.features({
+    id: 'why', title: 'Why it matters.',
+    items: [
+      { title: 'Fewer surprises', text: 'Delivery windows update as plans change.' },
+      { title: 'Less waste', text: 'Fuller vans, shorter routes.' },
+      { title: 'Happier customers', text: 'Know when to be home.' },
+    ],
+  }))
+  .add(S.end({ id: 'end', title: 'Questions?', kicker: 'Explained by' }));
+
+Video.start();
+</script>
+</body>
+</html>

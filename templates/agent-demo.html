@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- template: AI agent in front of a legacy system: the old form, one prompt, the agent filling it in. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Agent demo</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Storyboard: one Video.add() per scene, in order. Scene options: references/scenes.md.
+   Replace every placeholder (text, numbers, names) with real material before publishing. */
+const S = Scenes;
+
+const FIELDS = [
+  { label: 'CUST NAME', value: 'DANA', width: 10 }, { label: 'PICKUP TM', value: '1230', width: 4 },
+  { label: 'ITEM CD', value: 'SND-CLB', width: 8 }, { label: 'QTY', value: '1', width: 3 },
+  { label: 'BREAD CD', value: 'RYE', width: 4 }, { label: 'TOAST Y/N', value: 'Y', width: 1 },
+  { label: 'PROTEIN CD', value: 'TRK', width: 4 }, { label: 'CHEESE CD', value: 'NONE', width: 4 },
+  { label: 'SPREAD CD', value: 'NONE', width: 4 }, { label: 'VEG CD', value: 'LET,TOM', width: 8 },
+  { label: 'EXTRA CD', value: 'PKL+2', width: 8 }, { label: 'CUT', value: 'HALF', width: 4 },
+];
+const SCREEN = { header: 'DELI ORDER ENTRY  ·  SCR 02/04', header_right: 'TERM 07' };
+
+Video
+  .add(S.title({ id: 'hook', kicker: 'Legacy deli ordering', lines: ['Your order system works.', 'Nobody wants to learn it.'], accent: [1] }))
+  .add(S.form({ id: 'legacy', title: '12 fields, 4 screens and a codebook.', ...SCREEN, fields: FIELDS, fill: false }))
+  .add(S.section({ id: 'one', index: 1, title: 'What if it took one sentence?', motif: { count: 12, fill: 1 } }))
+  .add(S.prompt({
+    id: 'prompt', title: 'Just say what you want.',
+    text: "Turkey club on toasted rye, no mayo, extra pickles, cut in half. Dana's picking it up at 12:30.",
+    tags: [
+      { text: 'Turkey club', tag: 'Item' }, { text: 'toasted rye', tag: 'Bread · toast' },
+      { text: 'no mayo', tag: 'Spread' }, { text: 'extra pickles', tag: 'Extras' },
+      { text: 'cut in half', tag: 'Cut' }, { text: 'Dana', tag: 'Name' }, { text: '12:30', tag: 'Pickup' },
+    ],
+  }))
+  .add(S.flow({
+    id: 'agent', title: 'The agent handles the intake.',
+    source: { label: 'Prompt' }, hub: { label: 'Intake agent', sub: 'parse · check · map' },
+    branches: [
+      { label: 'Understands the order', sub: 'item · modifiers · pickup' },
+      { label: 'Checks it against the menu', sub: 'codes · availability · rules' },
+      { label: 'Keys it into the old screens', sub: '12 fields · 4 screens', highlight: true },
+    ],
+  }))
+  .add(S.form({ id: 'filled', title: 'Keyed in, field by field.', ...SCREEN, fields: FIELDS, fill: true }))
+  .add(S.bars({
+    id: 'inputs', title: 'What it takes to place one order.', max: 12, axis: [0, 4, 8, 12],
+    rows: [
+      { label: 'The old way', sub: '12 fields · 4 screens', value: 12, color: 'neutral' },
+      { label: 'With the agent', sub: 'one plain-English prompt', value: 1, color: 'accent', delta: '11 fewer' },
+    ],
+    footnote: 'Inputs a person types per order',
+  }))
+  .add(S.title({ id: 'nochange', lines: ['No rewrite.', 'No migration.', 'Same system underneath.'], accent: [2] }))
+  .add(S.end({ id: 'end', title: 'Intake Agent', kicker: 'Powered by' }));
+
+Video.start();
+</script>
+</body>
+</html>

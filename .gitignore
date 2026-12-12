@@ -1,0 +1,10 @@
+# renders and working files
+*.mp4
+*.part.mp4
+*_scenes/
+stills/
+__pycache__/
+*.pyc
+.DS_Store
+# generated projects (keep your own outside the repo or remove this line)
+my_video/

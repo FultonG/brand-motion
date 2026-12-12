@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- template: Launch or feature announcement: the problem, what's new, how it works, a customer voice. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Product launch</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Storyboard: one Video.add() per scene, in order. Scene options: references/scenes.md.
+   Replace every placeholder (text, numbers, names) with real material before publishing. */
+const S = Scenes;
+
+Video
+  .add(S.title({ id: 'hook', kicker: 'Introducing', lines: ['Meet Relay.', 'Your inbox, triaged before you open it.'], accent: [0] }))
+  .add(S.stat({ id: 'pain', value: 2.6, decimals: 1, suffix: ' hrs', label: 'a day spent sorting email. (sample data)' }))
+  .add(S.section({ id: 'new', index: 1, title: "Here's what's new.", motif: { count: 3, fill: 3 } }))
+  .add(S.features({
+    id: 'features', title: 'Three things Relay does for you.',
+    items: [
+      { title: 'Sorts every message', text: 'Urgent, needs reply, FYI or noise, before you look.' },
+      { title: 'Drafts the easy replies', text: 'Confirmations and scheduling, ready to send.' },
+      { title: 'Learns your priorities', text: 'Every correction makes tomorrow better.' },
+    ],
+  }))
+  .add(S.steps({
+    id: 'how', title: 'Set up in under a minute.',
+    steps: [
+      { title: 'Connect', text: 'Sign in with your email account.' },
+      { title: 'Pick a style', text: 'Choose how strict sorting should be.' },
+      { title: 'Relax', text: 'Relay works quietly in the background.' },
+    ],
+  }))
+  .add(S.quote({ id: 'voice', quote: 'Replace this with a real customer quote you have permission to use.', name: 'Customer name', role: 'Title, Company' }))
+  .add(S.end({ id: 'end', title: 'Relay', kicker: 'Available today from' }));
+
+Video.start();
+</script>
+</body>
+</html>

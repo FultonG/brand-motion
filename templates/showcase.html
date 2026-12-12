@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- template: Every scene type once, with sample content. Render this to check a new brand. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Showcase</title>
+<link rel="stylesheet" href="brand/brand.css">
+<link rel="stylesheet" href="runtime/stage.css">
+<script src="brand/brand.js"></script>
+<script src="runtime/motion.js"></script>
+<script src="runtime/scenes.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+/* Storyboard: one Video.add() per scene, in order. Scene options: references/scenes.md.
+   Replace every placeholder (text, numbers, names) with real material before publishing. */
+const S = Scenes;
+
+Video
+  .add(S.title({ id: 'title', kicker: 'Scene: title', lines: ['Big ideas,', 'short sentences.'], accent: [1] }))
+  .add(S.section({ id: 'section', index: 1, title: 'Scene: section', motif: { count: 16, fill: 6 } }))
+  .add(S.stat({ id: 'stat', index: 2, value: 73, suffix: '%', label: 'Scene: stat, with a count-up and bar.', bar: 0.73 }))
+  .add(S.bars({ id: 'bars', title: 'Scene: bars', max: 100, suffix: '%', axis: [0, 50, 100],
+    rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 35, color: 'accent', delta: '−65%' }], footnote: 'Sample data' }))
+  .add(S.columns({ id: 'columns', title: 'Scene: columns', caption: 'Sample data', max: 100, suffix: '%',
+    groups: [{ label: 'A', values: [80, 52], delta: '−35%' }, { label: 'B', values: [90, 60], delta: '−33%' }, { label: 'C', values: [70, 55], delta: '−21%' }] }))
+  .add(S.line({ id: 'line', title: 'Scene: line', caption: 'Sample data', x: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'],
+    series: [{ label: 'Plan', values: [10, 12, 14, 16, 18, 20] }, { label: 'Actual', values: [10, 13, 17, 19, 24, 28] }], max: 30 }))
+  .add(S.flow({ id: 'flow', title: 'Scene: flow', source: { label: 'Input' }, hub: { label: 'Hub' },
+    branches: [{ label: 'Option one', value: 30, suffix: '%' }, { label: 'Option two', value: 70, suffix: '%', highlight: true }] }))
+  .add(S.split({ id: 'split', title: 'Scene: split', panels: [
+    { label: 'Metric one', value: -40, suffix: '%', rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 60, color: 'accent' }] },
+    { label: 'Metric two', value: 12, prefix: '+', suffix: '%', rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 112, max: 120, color: 'accent' }] }] }))
+  .add(S.prompt({ id: 'prompt', title: 'Scene: prompt', text: 'Book a table for four on Friday at 7, somewhere quiet.',
+    tags: [{ text: 'four', tag: 'Party' }, { text: 'Friday at 7', tag: 'When' }, { text: 'somewhere quiet', tag: 'Preference' }] }))
+  .add(S.form({ id: 'form', title: 'Scene: form', header: 'RESERVATIONS  ·  SCR 01', fields: [
+    { label: 'PARTY SZ', value: '4' }, { label: 'DATE', value: 'FRI' }, { label: 'TIME', value: '1900' }, { label: 'NOTES', value: 'QUIET AREA' }] }))
+  .add(S.steps({ id: 'steps', title: 'Scene: steps', steps: [{ title: 'First', text: 'Short line.' }, { title: 'Second', text: 'Short line.' }, { title: 'Third', text: 'Short line.' }] }))
+  .add(S.features({ id: 'features', title: 'Scene: features', items: [{ title: 'Card one', text: 'Supporting text.' }, { title: 'Card two', text: 'Supporting text.' }, { title: 'Card three', text: 'Supporting text.' }] }))
+  .add(S.timeline({ id: 'timeline', title: 'Scene: timeline', events: [{ when: 'Jan', label: 'Start' }, { when: 'Apr', label: 'Beta' }, { when: 'Jul', label: 'Launch', highlight: true }, { when: 'Oct', label: 'Scale' }] }))
+  .add(S.quote({ id: 'quote', quote: 'Scene: quote. Use only real quotes, with permission.', name: 'Name', role: 'Role' }))
+  .add(S.end({ id: 'end', title: 'Scene: end', kicker: 'Made with' }));
+
+Video.start();
+</script>
+</body>
+</html>
