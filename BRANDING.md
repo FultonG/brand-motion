@@ -47,7 +47,7 @@ type:
     weight: 700
     tracking: "-0.035em"
   body:
-    weight: 500              # supporting text (same family as display)
+    weight: 500              # supporting text; add family: to use a different face than display
   label:                     # small captions, axes, tags
     family: "DM Sans"
     weight: 600

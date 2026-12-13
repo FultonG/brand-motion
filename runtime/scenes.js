@@ -318,8 +318,9 @@
         const doc = s('g', {}, [s('rect', { x: srcX - 34, y: cy - 42, width: 68, height: 84, rx: 3, style: 'fill:none;stroke:var(--muted);stroke-width:2' }),
           ...[0, 1, 2, 3].map(i => s('line', { x1: srcX - 18, x2: srcX + 18 - (i === 3 ? 12 : 0), y1: cy - 20 + i * 14, y2: cy - 20 + i * 14, style: 'stroke:var(--muted);stroke-width:2' }))]);
         const hub = s('g', {}, [s('rect', { x: hubX - 46, y: cy - 46, width: 92, height: 92, rx: 3, style: 'fill:var(--panel);stroke:var(--line);stroke-width:2' })]);
-        const dot = s('rect', { width: 14, height: 14, x: -7, y: -7, style: 'fill:var(--accent)' });
-        svg.append(doc, hub, dot); root.append(svg);
+        const mk = () => s('rect', { width: 14, height: 14, x: -7, y: -7, style: 'fill:var(--accent)' });
+        const dot = mk(), dots = o.fan === 'all' ? o.branches.map(mk) : [];   // fan:'all' sends a packet down every branch
+        svg.append(doc, hub, dot, ...dots); root.append(svg);
         const hubGlyph = h('div', { class: 'abs', style: { left: hubX + 'px', top: cy + 'px', transform: 'translate(-50%,-50%)' } }, [o.hub && o.hub.glyph ? h('div', { class: 'display accent', text: o.hub.glyph, style: { fontSize: '48px' } }) : h('div', { style: { width: '26px', height: '26px', background: 'var(--accent)' } })]);
         const srcL = h('div', { class: 'label abs', text: (o.source && o.source.label) || 'Input', style: { left: srcX + 'px', top: cy + 62 + 'px', transform: 'translateX(-50%)', whiteSpace: 'nowrap' } });
         const hubL = h('div', { class: 'label abs', style: { left: hubX + 'px', top: cy + 62 + 'px', transform: 'translateX(-50%)', textAlign: 'center', whiteSpace: 'nowrap' } }, [(o.hub && o.hub.label) || '', o.hub && o.hub.sub ? h('div', { text: o.hub.sub, style: { fontSize: SZ.label * 0.8 + 'px' } }) : null]);
@@ -335,7 +336,7 @@
           return { el, val, meter, b };
         });
         [l1, l2, ...brs].forEach(prepDraw);
-        return { tl, l1, l2, brs, doc, hub, hubGlyph, srcL, hubL, dot, panels, corner: cornerLogo(root, o) };
+        return { tl, l1, l2, brs, doc, hub, hubGlyph, srcL, hubL, dot, dots, panels, corner: cornerLogo(root, o) };
       },
       update(t, st) {
         enter(st.tl, t, 0);
@@ -350,15 +351,21 @@
           P.val.textContent = P.b.value != null ? num({ ...o, ...P.b }, P.b.value * k) : '';
           P.meter.style.transform = `scaleX(${k})`;
         });
-        // travelling packet: source -> hub -> highlighted (or first) branch, loops while scene holds
+        // travelling packet: source -> hub -> highlighted (or first) branch, or every branch with fan:'all'; loops while scene holds
         const hi = Math.max(0, o.branches.findIndex(b => b.highlight));
         const t0 = 1.9, cyc = ((t - t0) % 1.8 + 1.8) % 1.8, show = t > t0;
+        const fade = show ? (cyc > 1.55 ? (1.8 - cyc) / 0.25 : 1) : 0;
         let pt;
         if (cyc < 0.6) pt = along(st.l1, cyc / 0.6);
         else if (cyc < 0.8) pt = along(st.l2, (cyc - 0.6) / 0.2);
         else pt = along(st.brs[hi], Math.min(1, (cyc - 0.8) / 0.8));
         st.dot.setAttribute('transform', `translate(${pt.x},${pt.y})`);
-        st.dot.style.opacity = show ? (cyc > 1.55 ? (1.8 - cyc) / 0.25 : 1) : 0;
+        st.dot.style.opacity = st.dots.length && cyc >= 0.8 ? 0 : fade;
+        st.dots.forEach((d, i) => {
+          const q = along(st.brs[i], Math.min(1, (cyc - 0.8) / 0.8));
+          d.setAttribute('transform', `translate(${q.x},${q.y})`);
+          d.style.opacity = cyc >= 0.8 ? fade : 0;
+        });
         if (st.corner) st.corner.style.opacity = p(t, 0.2, 0.6);
       },
     };
@@ -469,6 +476,165 @@
         if (st.exitLine) {
           draw(st.exitLine, p(t, tx, exitT, 'in-out-cubic'));
           enter(st.panel, t, tx + exitT * 0.6, { rise: 12 });
+        }
+        if (st.corner) st.corner.style.opacity = p(t, 0.2, 0.6);
+      },
+    };
+  }
+
+  // ------------------------------------------------------------------ exchange
+  /** Back-and-forth between two parties, drawn as a conversation: each party's messages arrive as
+   * bubbles on its own side, after a short "typing" indicator. `wait` puts a time-passes pill before a message.
+   * {title, parties:[{label, sub, initial}, {label, sub, initial}], messages:[{from: 0|1, label, sub, wait, accent}], step: 1.1} */
+  function exchange(o) {
+    const msgs = o.messages, stepT = o.step || 1.1, TYPE = 0.55;
+    const ats = []; let a = 1.0;
+    msgs.forEach(m => { if (m.wait) a += 0.6; ats.push(a + TYPE); a += TYPE + stepT; });
+    const end = ats[ats.length - 1] + ENTER;
+    return {
+      id: o.id, theme: o.theme, dur: durFor(o, end),
+      build(root) {
+        const tl = titleEl(root, o.title || '');
+        const AV = 76, colL = MG + 150, colR = W - MG - 150, maxW = 820;
+        const top = MG * 0.8 + SZ.h2 * 2.6;
+        const gapB = 26, waitH = 64;
+        const bubH = m => (m.sub ? 132 : 100);
+        // party avatars, one per side, under the title
+        const avatar = (pt, i) => {
+          const x = i ? colR : colL;
+          const disc = h('div', { class: 'display', text: pt.initial || (pt.label || '?')[0], style: {
+            width: AV + 'px', height: AV + 'px', borderRadius: '50%', background: 'var(--panel)', border: '3px solid var(--line)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: AV * 0.42 + 'px' } });
+          const txt = h('div', { style: { textAlign: i ? 'right' : 'left' } }, [
+            h('div', { class: 'display', text: pt.label, style: { fontSize: SZ.body * 1.05 + 'px' } }),
+            pt.sub ? h('div', { class: 'label', text: pt.sub, style: { fontSize: SZ.label * 0.85 + 'px', marginTop: '4px' } }) : null,
+          ]);
+          const row = h('div', { style: { display: 'flex', alignItems: 'center', gap: '22px', flexDirection: i ? 'row-reverse' : 'row' } }, [disc, txt]);
+          const wrap = h('div', { class: 'abs', style: { top: top + 'px', [i ? 'right' : 'left']: (i ? W - colR : colL) + 'px' } }, [row]);
+          root.append(wrap); return wrap;
+        };
+        const avs = o.parties.map(avatar);
+        // total thread height, to centre it in the space below the avatars
+        const total = msgs.reduce((acc, m) => acc + bubH(m) + gapB + (m.wait ? waitH : 0), -gapB);
+        let y = top + AV + 60 + Math.max(0, (H - MG * 0.6 - (top + AV + 60) - total) / 2);
+        const items = msgs.map(m => {
+          let wait = null;
+          if (m.wait) {
+            const pill = h('div', { class: 'label', text: m.wait, style: { padding: '10px 22px', borderRadius: '999px', border: '2px solid var(--line)', whiteSpace: 'nowrap' } });
+            wait = h('div', { class: 'abs', style: { left: W / 2 + 'px', top: y + 'px', transform: 'translateX(-50%)' } }, [pill]);
+            wait.inner = pill; root.append(wait); y += waitH;
+          }
+          const right = m.from === 1, side = right ? { right: W - colR + 'px' } : { left: colL + 'px' };
+          const bub = h('div', { class: 'panel', style: {
+            maxWidth: maxW + 'px', padding: m.sub ? '26px 36px' : '28px 36px', whiteSpace: 'nowrap',
+            borderRadius: right ? 'var(--radius) var(--radius) 6px var(--radius)' : 'var(--radius) var(--radius) var(--radius) 6px',
+            border: '3px solid ' + (m.accent ? 'var(--accent)' : 'transparent') } }, [
+            h('div', { class: 'display' + (m.accent ? ' accent' : ''), text: m.label, style: { fontSize: SZ.body * 1.15 + 'px' } }),
+            m.sub ? h('div', { class: 'label', text: m.sub, style: { fontSize: SZ.label * 0.85 + 'px', marginTop: '8px' } }) : null,
+          ]);
+          const dots = [0, 1, 2].map(() => h('div', { style: { width: '12px', height: '12px', borderRadius: '50%', background: 'var(--muted)' } }));
+          const typing = h('div', { class: 'abs panel', style: { ...side, top: y + bubH(m) / 2 - 28 + 'px', height: '56px', padding: '0 24px', display: 'flex', alignItems: 'center', gap: '9px', borderRadius: '28px' } }, dots);
+          const holder = h('div', { class: 'abs', style: { ...side, top: y + 'px' } }, [bub]);
+          root.append(typing, holder);
+          y += bubH(m) + gapB;
+          return { bub, typing, dots, wait };
+        });
+        return { tl, avs, items, corner: cornerLogo(root, o) };
+      },
+      update(t, st) {
+        enter(st.tl, t, 0);
+        st.avs.forEach((av, i) => enter(av, t, 0.3 + i * ST * 2, { rise: 16 }));
+        st.items.forEach((it, i) => {
+          const at = ats[i], ts = at - TYPE;
+          if (it.wait) enter(it.wait.inner, t, ts - 0.6, { rise: 10 });
+          const on = t >= ts && t < at;
+          it.typing.style.opacity = on ? 1 : 0;
+          it.dots.forEach((d, j) => { d.style.transform = `translateY(${on ? -6 * Math.max(0, Math.sin((t - ts) * 14 - j * 0.9)) : 0}px)`; });
+          enter(it.bub, t, at, { rise: 18 });
+        });
+        if (st.corner) st.corner.style.opacity = p(t, 0.2, 0.6);
+      },
+    };
+  }
+
+  // ------------------------------------------------------------------ phone
+  /** An app on a phone: an optional notification slides in, then checklist items tick off one by one.
+   * Points beside the phone carry the message. {title, points:[text], app, screen, notification:{title, text},
+   * items:[{label, sub, done}], step: 0.7} — items with done:false stay open. */
+  function phone(o) {
+    const items = o.items || [], pts = o.points || [], stepT = o.step || 0.7;
+    const nt = o.notification ? { in: 1.0, out: 3.0 } : null;
+    const tick0 = (nt ? nt.out + 0.4 : 1.4);
+    const tickAt = i => tick0 + i * stepT;
+    const end = Math.max(tickAt(Math.max(0, items.length - 1)) + 0.6, 0.9 + stagger(pts.length, ST * 3) + ENTER);
+    return {
+      id: o.id, theme: o.theme, dur: durFor(o, end),
+      build(root) {
+        const tl = titleEl(root, o.title || '');
+        const rowH = 112, listTop = 250, PW = 440;
+        const PH = Math.min(H - 220, Math.max(560, listTop + items.length * rowH + 40));
+        const areaTop = MG * 0.8 + SZ.h2 * 2.2, px = W - MG - PW - 120, py = areaTop + (H - 40 - areaTop - PH) / 2;
+        const body = h('div', { class: 'abs', style: { left: px + 'px', top: py + 'px', width: PW + 'px', height: PH + 'px',
+          borderRadius: '64px', border: '12px solid var(--line)', background: 'var(--panel)', overflow: 'hidden' } });
+        const notch = h('div', { class: 'abs', style: { left: '50%', top: '16px', width: '110px', height: '30px', marginLeft: '-55px', borderRadius: '15px', background: 'var(--line)' } });
+        const IN = 36;
+        const head = h('div', { class: 'abs', style: { left: IN + 'px', right: IN + 'px', top: '92px' } }, [
+          h('div', { class: 'label', text: o.app || (B.name || ''), style: { fontSize: SZ.label * 0.85 + 'px' } }),
+          h('div', { class: 'display', text: o.screen || 'Today', style: { fontSize: SZ.h2 * 0.62 + 'px', marginTop: '10px', whiteSpace: 'nowrap' } }),
+        ]);
+        body.append(notch, head);
+        const rows = items.map((it, i) => {
+          const y = listTop + i * rowH;
+          const svg = s('svg', { width: 48, height: 48, class: 'abs', style: `left:${IN}px;top:${y}px` });
+          const ring = s('circle', { cx: 24, cy: 24, r: 20, style: 'fill:none;stroke:var(--muted);stroke-width:3' });
+          const fill = s('circle', { cx: 24, cy: 24, r: 20, style: 'fill:var(--accent)' });
+          const chk = s('path', { d: 'M14 25 L21 32 L35 17', style: 'fill:none;stroke:var(--panel);stroke-width:4;stroke-linecap:round;stroke-linejoin:round' });
+          svg.append(ring, fill, chk);
+          const txt = h('div', { class: 'abs', style: { left: IN + 70 + 'px', right: IN + 'px', top: y + 2 + 'px' } }, [
+            h('div', { class: 'display', text: it.label, style: { fontSize: SZ.body * 0.85 + 'px', whiteSpace: 'nowrap' } }),
+            it.sub ? h('div', { class: 'label', text: it.sub, style: { fontSize: SZ.label * 0.75 + 'px', marginTop: '6px' } }) : null,
+          ]);
+          const sep = i < items.length - 1 ? h('div', { class: 'abs', style: { left: IN + 'px', right: IN + 'px', top: y + rowH - 28 + 'px', height: '2px', background: 'var(--line)' } }) : null;
+          body.append(svg, txt); if (sep) body.append(sep);
+          prepDraw(chk);
+          return { svg, fill, chk, txt, sep, it };
+        });
+        let note = null;
+        if (o.notification) {
+          note = h('div', { class: 'abs', style: { left: '18px', right: '18px', top: '64px', padding: '22px 26px', borderRadius: '28px',
+            background: 'var(--bg)', border: '2px solid var(--line)' } }, [
+            h('div', { class: 'label', text: o.notification.title || o.app || '', style: { fontSize: SZ.label * 0.75 + 'px' } }),
+            h('div', { class: 'display', text: o.notification.text, style: { fontSize: SZ.body * 0.8 + 'px', marginTop: '8px', lineHeight: 1.2 } }),
+          ]);
+          body.append(note);
+        }
+        root.append(body);
+        const ptEls = pts.map((tx, i) => {
+          const el = h('div', { class: 'abs', style: { left: MG + 'px', width: px - MG - 120 + 'px', top: py + PH / 2 - (pts.length * 150 - 40) / 2 + i * 150 + 'px' } }, [
+            h('div', { style: { width: '44px', height: '3px', background: 'var(--line)', marginBottom: '20px', borderRadius: '2px' } }),
+            h('div', { class: 'display body', text: tx, style: { fontSize: SZ.body * 1.15 + 'px', lineHeight: 1.25 } }),
+          ]);
+          root.append(el); return el;
+        });
+        return { tl, body, rows, note, ptEls, corner: cornerLogo(root, o) };
+      },
+      update(t, st) {
+        enter(st.tl, t, 0);
+        enter(st.body, t, 0.2, { rise: 40 });
+        st.ptEls.forEach((el, i) => enter(el, t, 0.9 + stagger(i, ST * 3), { rise: 16 }));
+        st.rows.forEach((r, i) => {
+          const ta = tickAt(i), done = r.it.done !== false;
+          r.svg.style.opacity = r.txt.style.opacity = p(t, 0.6 + i * ST, 0.4);
+          if (r.sep) r.sep.style.opacity = p(t, 0.6 + i * ST, 0.4);
+          const k = done ? p(t, ta, 0.35, 'out-back') : 0;
+          r.fill.setAttribute('r', 20 * Math.max(0, k));
+          draw(r.chk, done ? p(t, ta + 0.15, 0.3) : 0);
+          r.txt.firstChild.style.opacity = 1 - 0.35 * (done ? p(t, ta + 0.2, 0.3) : 0);
+        });
+        if (st.note) {
+          const k = p(t, nt.in, 0.5) - p(t, nt.out - 0.4, 0.4, 'in-out-cubic');
+          st.note.style.opacity = k;
+          st.note.style.transform = `translateY(${(k - 1) * 60}px)`;
         }
         if (st.corner) st.corner.style.opacity = p(t, 0.2, 0.6);
       },
@@ -901,5 +1067,5 @@
     };
   }
 
-  window.Scenes = { title, section, stat, bars, columns, flow, cycle, split, end, prompt, form, steps, features, line, timeline, quote, wordmark, durFor };
+  window.Scenes = { title, section, stat, bars, columns, flow, cycle, exchange, phone, split, end, prompt, form, steps, features, line, timeline, quote, wordmark, durFor };
 })();

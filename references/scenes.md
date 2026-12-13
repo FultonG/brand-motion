@@ -16,24 +16,32 @@ Numbers accept `prefix`, `suffix`, `decimals`, `sign` (show `+` on positives) an
 with a true minus sign (−). Colors are token names: `'accent'`, `'neutral'`, `'muted'`, `'fg'`,
 `'line'`. Raw CSS colors work but break brand consistency.
 
-| type | use it for |
-|---|---|
-| `title` | hook or closing statement, 1–3 lines |
-| `section` | chapter card with index number and a dot/square motif |
-| `stat` | one hero number that counts up |
-| `bars` | horizontal comparison of a few values |
-| `columns` | grouped vertical bars (before/after across categories) |
-| `line` | a trend over time, one or more series |
-| `split` | 2–3 KPI panels side by side |
-| `flow` | input → hub → branches diagram |
-| `cycle` | a loop of steps around a hub, with an optional way out |
-| `steps` | numbered process, 2–5 steps |
-| `features` | 2–4 cards: benefits, capabilities |
-| `timeline` | milestones or a roadmap |
-| `prompt` | a natural-language request typing out, key phrases tagged |
-| `form` | a legacy / terminal entry screen, empty or filling in |
-| `quote` | a pull quote with attribution (real quotes only) |
-| `end` | end card with wordmark/logo |
+Each type draws one **shape**, and the shape is a claim the viewer reads before any label: `flow` says
+"one way, then it splits", `steps` says "in this order, once". Match the beat's shape, not its nouns.
+
+| type | shape it draws | use it for | wrong fit when the content… |
+|---|---|---|---|
+| `title` | words | hook or closing statement, 1–3 lines | has data worth showing |
+| `section` | chapter break | chapter card with index number and a dot/square motif | — |
+| `stat` | one number | one hero number that counts up | needs a comparison to mean anything |
+| `bars` | ranking | horizontal comparison of a few values | is a share of a whole, or changes over time |
+| `columns` | grouped comparison | before/after across categories | has one series only (use `bars`) |
+| `line` | trend | a trend over time, one or more series | has under 4 points or no time axis |
+| `split` | side by side | 2–3 independent KPI panels | is one quantity broken down |
+| `flow` | one-way routing; with `fan: 'all'`, one-way split | each input takes one branch (default); one input broken into parts for every branch (`fan: 'all'`) | repeats, feeds back, or merges; a split shown without `fan: 'all'` |
+| `cycle` | loop | steps that repeat around a hub, with an optional way out | happens once |
+| `phone` | app on a phone | what a user sees and does in a mobile app: a notification, a checklist ticking off | is a legacy or desktop screen (use `form`) |
+| `exchange` | back-and-forth | messages passing between two parties: requests, approvals, handoffs | has one actor, or more than two parties |
+| `steps` | sequence, once | numbered process, 2–5 steps | loops, branches, or runs in parallel |
+| `features` | peers | 2–4 cards: benefits, capabilities | has an order or a hierarchy |
+| `timeline` | dated sequence | milestones or a roadmap | has no dates or phases |
+| `prompt` | typed request | a natural-language request typing out, key phrases tagged | — |
+| `form` | entry screen | a legacy / terminal entry screen, empty or filling in | — |
+| `quote` | voice | a pull quote with attribution (real quotes only) | is paraphrased or invented |
+| `end` | sign-off | end card with wordmark/logo | — |
+
+Shapes with no type yet (each is a gap): hierarchy/tree, part-of-whole, matrix/2×2, before→after
+transform, many-to-many network, map. Add to this list when you find another.
 
 ## title
 ```js
@@ -117,7 +125,8 @@ S.flow({
   ],
 })
 ```
-Omit `value` for a pure diagram. A packet travels to the `highlight` branch. `glyph`: character in the hub.
+Omit `value` for a pure diagram. A packet travels to the `highlight` branch: routing, each input takes one path.
+With `fan: 'all'`, the packet splits at the hub and a copy reaches every branch: one input broken into parts. `glyph`: character in the hub.
 
 ## cycle
 ```js
@@ -139,6 +148,44 @@ trip. Keep it to 3–6 steps. With an `exit`, the loop starts centered, then pan
 circles `laps` times (`lap` seconds each, default 1.6), then leaves along the accent exit line to the
 `exit` panel. Keep the exit step's label short (about 12 characters); it sits above the exit line.
 Without `exit`, the ring is centered and the packet keeps looping.
+
+## phone
+```js
+S.phone({
+  title: 'Habits that stick.',
+  points: ['A plan built for you.', 'A nudge at the right moment.', 'Progress you can see.'],
+  app: 'Stride', screen: 'Today',
+  notification: { title: 'Stride', text: 'Time for your evening stretch.' },
+  items: [
+    { label: 'Morning walk', sub: 'Sample task' },
+    { label: 'Drink water', sub: 'Sample task' },
+    { label: 'Evening stretch', sub: 'Sample task', done: false },
+  ],
+})
+```
+A phone with an app screen, and `points` (2–3 short lines) beside it carrying the message. The
+`notification` slides in at the top and away again, then `items` tick off one by one; `done: false`
+leaves an item open. Keep 3–5 items with labels under about 18 characters. `screen` is the screen's
+heading, `app` the small label above it. `step` sets seconds between ticks (default 0.7). Mark invented
+tasks or names as sample data.
+
+## exchange
+```js
+S.exchange({
+  title: 'Returns without the runaround.',
+  parties: [{ label: 'Customer', sub: 'mobile app', initial: 'C' }, { label: 'Support', sub: 'help desk', initial: 'S' }],
+  messages: [
+    { from: 0, label: 'Return request', sub: 'with a photo' },
+    { from: 1, label: 'Approved, or a question' },
+    { from: 1, label: 'A friendly nudge', wait: '2 days, no reply' },
+    { from: 0, label: 'Label printed', accent: true },
+  ],
+})
+```
+Drawn as a conversation: each party has an avatar (`initial`, default the label's first letter) and its
+messages arrive as bubbles on its own side (`from: 0` left, `1` right), each after a short typing
+indicator. `wait` adds a time-passes pill before a message. Mark the outcome with `accent`. Keep it to
+3–5 messages and labels to about 35 characters. `step` sets seconds between messages (default 1.1).
 
 ## steps
 ```js
@@ -236,7 +283,21 @@ Helpers on `M`:
 Classes: `display hero|h1|h2|body`, `label`, `mono`, `accent`, `muted`, `num`, `abs`, `title-pos`,
 `bar`, `vbar`, `panel`, `hline`, `vline`, `term` (labels inside become monospace).
 CSS variables: `--bg --fg --muted --line --panel --accent --neutral`, `--margin --radius --radius-sm`,
-`--s-hero --s-h1 --s-h2 --s-body --s-label`, `--font-display --font-label --font-mono`.
+`--s-hero --s-h1 --s-h2 --s-body --s-label`, `--font-display --font-body --font-label --font-mono`.
 
 `update()` must be a pure function of `t`: no state carried between frames, no unseeded
 `Math.random()`, no `Date.now()`, no CSS transitions or animations. Frames render out of order and in parallel.
+
+## Adding a scene type to the library
+
+When the user chooses to fill a gap for good, so later videos get it too. Done when every item below is
+true (`cycle` is the most recent worked example). The skill folder must be the user's own copy, as in
+Claude Code. In Claude desktop it resets each chat, so build a one-off there and say the type can be added
+from Claude Code.
+
+1. `runtime/scenes.js`: the scene function, built on `M` helpers and brand classes, and added to `window.Scenes`.
+2. This file: a row in the type table above (with its shape and wrong-fit cell), its own section with a
+   sample-data example and options, and its shape removed from the gaps list.
+3. `templates/showcase.html`: one instance, so `showcase` still shows every scene.
+4. `README.md`: the scene list and count.
+5. Stills of the new scene in both themes, from the showcase and the user's video, checked as in SKILL.md step 4.

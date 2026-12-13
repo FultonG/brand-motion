@@ -60,6 +60,7 @@ def build_css(tk: dict) -> str:
         "--font-display": stack(d["family"], "system-ui, sans-serif"),
         "--weight-display": d.get("weight", 400),
         "--track-display": d.get("tracking", "normal"),
+        "--font-body": stack(body.get("family") or d["family"], "system-ui, sans-serif"),
         "--weight-body": body.get("weight", 400),
         "--font-label": stack(lb["family"], "system-ui, sans-serif"),
         "--weight-label": lb.get("weight", 400),

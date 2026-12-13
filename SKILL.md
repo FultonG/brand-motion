@@ -17,7 +17,7 @@ Chrome or `playwright install chromium`, and ffmpeg.
 ## Files
 
 - `BRANDING.md` — the example brand ("Oriel") and the skeleton for new ones: tokens (YAML block, machine-read) plus voice/color/motion rules (prose). Read the active brand's `BRANDING.md` fully before writing a storyboard.
-- `references/scenes.md` — all 16 scene types with options, and how to write a custom scene. Read before writing `video.html`.
+- `references/scenes.md` — every scene type, the shape it draws, its options, and how to write a custom scene or add a type. Read before writing `video.html`.
 - `templates/` — starter storyboards: `agent-demo`, `product-launch`, `results-report`, `how-it-works`, `showcase` (every scene, for checking a brand).
 - `runtime/` — engine (`motion.js`), scene library (`scenes.js`), base CSS. Copied into each project; don't edit per video.
 - `brand-assets/` — fonts (SIL OFL, licenses included) and logo for the example brand.
@@ -42,7 +42,7 @@ If there is no default and several brands exist, ask which one. If no brands exi
 Say which brand you are using when you start a video. `setup.py` also prints it and where it came from.
 
 ### 2. Write the storyboard before any code
-From the user's material, write a scene list (`# · type · headline · data · ~seconds`) and show it
+From the user's material, write a scene list (`# · shape · type · headline · data · ~seconds`) and show it
 to them if the story is non-trivial. Follow the BRANDING voice rules: one message per scene, short
 headlines, outcome first. Start from the closest template:
 
@@ -53,8 +53,21 @@ headlines, outcome first. Start from the closest template:
 | `results-report` | hook → headline number (stat) → trend (line) → breakdown (bars, columns) → health (split) → roadmap (timeline) → end |
 | `how-it-works` | question (title) → process (steps) → system (flow) → benefits (features) → end |
 
+**Fit check, per scene, template scenes included** (an agent that retries is a loop, not a `flow`): name the beat's shape first (loop, ranking, routing vs split, trend, hierarchy…),
+then pick the type whose shape in `references/scenes.md` matches it, with no hit in its "wrong fit" cell.
+A scene passes when the type's shape tells the same story as the content with the labels hidden: watch where the packets go, not just the boxes.
+Use each type at most once per video (`title` and `end` excepted): a repeated layout reads as a repeat
+even with new words. When the only type that passes is already used, merge the two beats, or treat it as a gap.
+When no type passes, write `gap` as its type and present it in the storyboard with three options and your pick:
+- **one-off**: a custom scene in this `video.html` only. Pick when the shape is specific to this story.
+- **new type**: add it to the library for every later video. Pick when the shape will recur (it is on the gaps list, or it is a general shape like a loop or tree).
+- **nearest built-in**: name the type and what it misstates ("`flow` makes the review loop look one-way").
+
+Wait for the user's choice on every `gap` before building.
+
 Use only numbers and quotes the user gave you. If a draft needs placeholders, label them as sample data
-on screen and tell the user. Keep 3–5 s per scene.
+on screen and tell the user. Give every scene time to be read: after its animation, about 1 s per 3 words
+on screen plus a beat, usually 5–9 s (set `dur`). A marketing video of 8–10 scenes lands near a minute.
 
 ### 3. Set up the project
 ```bash
@@ -62,8 +75,8 @@ python3 SKILL_DIR/scripts/setup.py --list-templates
 python3 SKILL_DIR/scripts/setup.py --out my_video --template agent-demo [--brand <name or path/to/BRANDING.md>]
 ```
 Edit `my_video/video.html`: replace the template's scenes with the real storyboard
-(`references/scenes.md` for options). Prefer built-in scene types; write a custom scene only when none
-fits, using brand classes and variables.
+(`references/scenes.md` for options). Build each `gap` the way the user chose: "Custom scenes" or
+"Adding a scene type to the library" in `references/scenes.md`.
 
 ### 4. Check stills, then render once
 ```bash
@@ -118,5 +131,5 @@ Each chat runs in a fresh sandbox where `~` does not persist, so brands travel i
 - In a sandbox where the skill folder is read-only, `brand.py path <name>` first copies the bundled brands to a writable library and prints the editable copy; edit that, then `package`.
 - Fonts must exist where rendering happens. Web-font URLs may not load, so bundle the files. `setup.py` warns when a family is missing.
 - `update(t)` must be deterministic (no `Date.now`, unseeded random numbers or CSS transitions).
-- Scene durations auto-fit the animation plus hold time. Set `dur` only to sync with music or voiceover.
+- Scene durations auto-fit the animation plus hold time, which is too short to read text-heavy scenes. Set `dur` for reading time (step 2) or to sync with music or voiceover.
 - Vertical and square formats: change `format` in BRANDING.md. The layouts are tuned for 16:9, so check the stills carefully.

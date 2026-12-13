@@ -31,6 +31,10 @@ Video
     branches: [{ label: 'Option one', value: 30, suffix: '%' }, { label: 'Option two', value: 70, suffix: '%', highlight: true }] }))
   .add(S.cycle({ id: 'cycle', title: 'Scene: cycle', hub: { label: 'Hub' },
     steps: [{ label: 'Step one' }, { label: 'Step two' }, { label: 'Step three' }], exit: { label: 'Way out', sub: 'Sample label' } }))
+  .add(S.exchange({ id: 'exchange', title: 'Scene: exchange', parties: [{ label: 'Side A', sub: 'Sample label' }, { label: 'Side B' }],
+    messages: [{ from: 0, label: 'Asks', sub: 'Sample label' }, { from: 1, label: 'Replies' }, { from: 0, label: 'Confirms', wait: 'Later', accent: true }] }))
+  .add(S.phone({ id: 'phone', title: 'Scene: phone', points: ['Point one.', 'Point two.'], app: 'App', screen: 'Today',
+    notification: { text: 'Sample notification.' }, items: [{ label: 'Task one', sub: 'Sample task' }, { label: 'Task two' }, { label: 'Task three', done: false }] }))
   .add(S.split({ id: 'split', title: 'Scene: split', panels: [
     { label: 'Metric one', value: -40, suffix: '%', rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 60, color: 'accent' }] },
     { label: 'Metric two', value: 12, prefix: '+', suffix: '%', rows: [{ label: 'Before', value: 100 }, { label: 'After', value: 112, max: 120, color: 'accent' }] }] }))
